@@ -17,6 +17,7 @@ import AppFeedbackModal from '../components/AppFeedbackModal';
 import CloudSettingsModal from '../components/CloudSettingsModal';
 import DestinationSearchModal from '../components/DestinationSearchModal';
 import HazardReportModal from '../components/HazardReportModal';
+import HosSettingsModal from '../components/HosSettingsModal';
 import LeafletMap, { LeafletMapHandle } from '../components/LeafletMap';
 import LoadingZoneModal from '../components/LoadingZoneModal';
 import MapDetailSheet from '../components/MapDetailSheet';
@@ -163,6 +164,7 @@ export default function MapScreen({
   const setDestination = useAppStore((s) => s.setDestination);
   const hosRemainingMinutes = useAppStore((s) => s.hosRemainingMinutes);
   const breakDueMinutesRemaining = useAppStore((s) => s.breakDueMinutesRemaining);
+  const hosSettings = useAppStore((s) => s.hosSettings);
   const takeThirtyMinBreak = useAppStore((s) => s.takeThirtyMinBreak);
   const dutyStatus = useAppStore((s) => s.dutyStatus);
   const setDutyStatus = useAppStore((s) => s.setDutyStatus);
@@ -249,6 +251,7 @@ export default function MapScreen({
     pendingAction?: () => void;
   } | null>(null);
   const [showHazardModal, setShowHazardModal] = useState(false);
+  const [showHosSettings, setShowHosSettings] = useState(false);
   const [showSafetyModal, setShowSafetyModal] = useState(false);
   const [loadingZonePrompt, setLoadingZonePrompt] = useState<{
     label: string;
@@ -1597,15 +1600,25 @@ export default function MapScreen({
           </View>
         )}
 
-        {(breakDueMinutesRemaining <= 45 || hosRemainingMinutes <= 60) && (
+        {(breakDueMinutesRemaining <= hosSettings.lowBreakAlertMinutes ||
+          hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes) && (
           <View
             style={[
               styles.clearanceBanner,
-              { backgroundColor: '#78350F', borderColor: '#F59E0B', borderWidth: 1, gap: 6 },
+              {
+                backgroundColor:
+                  hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
+                    ? '#991B1B'
+                    : '#78350F',
+                borderColor: '#F59E0B',
+                borderWidth: 1,
+                gap: 6,
+              },
             ]}
           >
             <Text style={styles.clearanceText}>
-              ⏰ {hosRemainingMinutes <= 60
+              ⏰{' '}
+              {hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
                 ? `Low HOS drive time (${hosRemainingMinutes}m left)`
                 : `FMCSA 30-min break due in ${breakDueMinutesRemaining}m`}
             </Text>
@@ -1995,6 +2008,18 @@ export default function MapScreen({
                 </Text>
               </Pressable>
             )}
+
+            <Pressable
+              onPress={() => {
+                setShowQuickMenu(false);
+                setShowHosSettings(true);
+              }}
+              style={styles.menuItem}
+            >
+              <Text style={[styles.menuItemText, { color: theme.text }]}>
+                ⏱️ HOS Settings &amp; Clocks ({hosHours}h {hosMins}m)
+              </Text>
+            </Pressable>
 
             <Pressable
               onPress={() => {
@@ -2636,6 +2661,12 @@ export default function MapScreen({
       />
 
       {/* Road Safety Feedback & Bad Truck Road Report Modal */}
+      <HosSettingsModal
+        visible={showHosSettings}
+        theme={theme}
+        onClose={() => setShowHosSettings(false)}
+      />
+
       <LoadingZoneModal
         visible={showLoadingZoneModal}
         theme={theme}

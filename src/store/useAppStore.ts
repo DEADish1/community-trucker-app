@@ -104,6 +104,35 @@ export interface CanopyHeightOverride {
   source: 'OSM' | 'DRIVER';
 }
 
+export type HosRuleSet =
+  | 'US_70_8'
+  | 'US_60_7'
+  | 'CA_70_7'
+  | 'PASSENGER_10'
+  | 'CUSTOM';
+
+export interface HosSettings {
+  ruleSet: HosRuleSet;
+  dailyDriveLimitMinutes: number;
+  breakIntervalMinutes: number;
+  shiftWindowMinutes: number;
+  cycleLimitMinutes: number;
+  cycleRemainingMinutes: number;
+  lowDriveAlertMinutes: number;
+  lowBreakAlertMinutes: number;
+}
+
+export const DEFAULT_HOS_SETTINGS: HosSettings = {
+  ruleSet: 'US_70_8',
+  dailyDriveLimitMinutes: 11 * 60,
+  breakIntervalMinutes: 8 * 60,
+  shiftWindowMinutes: 14 * 60,
+  cycleLimitMinutes: 70 * 60,
+  cycleRemainingMinutes: 70 * 60,
+  lowDriveAlertMinutes: 60,
+  lowBreakAlertMinutes: 45,
+};
+
 interface AppState {
   themeMode: ThemeMode;
   themePreference: ThemePreference;
@@ -115,6 +144,14 @@ interface AppState {
   hosRemainingMinutes: number;
   breakDueMinutesRemaining: number;
   dutyStatus: DutyStatus;
+  hosSettings: HosSettings;
+  updateHosSettings: (patch: Partial<HosSettings>) => void;
+  setHosClocks: (clocks: {
+    driveMinutes?: number;
+    breakMinutes?: number;
+    cycleMinutes?: number;
+  }) => void;
+  resetHosShift: () => void;
   fuelStations: FuelStation[];
   canopyOverrides: Record<string, CanopyHeightOverride>;
   fuelCardOverrides: Record<string, FuelCardReport[]>;
@@ -192,6 +229,7 @@ export const useAppStore = create<AppState>()(
       hosRemainingMinutes: 9 * 60 + 45, // 9h 45m drive time left
       breakDueMinutesRemaining: 7 * 60 + 30, // 7h 30m until mandatory 30m break
       dutyStatus: 'DRIVING',
+      hosSettings: DEFAULT_HOS_SETTINGS,
       fuelStations: [],
       canopyOverrides: {},
       fuelCardOverrides: {},
@@ -316,6 +354,39 @@ export const useAppStore = create<AppState>()(
 
       setDutyStatus: (dutyStatus) => set({ dutyStatus }),
 
+      updateHosSettings: (patch) =>
+        set((state) => ({
+          hosSettings: {
+            ...state.hosSettings,
+            ...patch,
+          },
+        })),
+
+      setHosClocks: ({ driveMinutes, breakMinutes, cycleMinutes }) =>
+        set((state) => ({
+          ...(typeof driveMinutes === 'number'
+            ? { hosRemainingMinutes: Math.max(0, Math.round(driveMinutes)) }
+            : {}),
+          ...(typeof breakMinutes === 'number'
+            ? { breakDueMinutesRemaining: Math.max(0, Math.round(breakMinutes)) }
+            : {}),
+          ...(typeof cycleMinutes === 'number'
+            ? {
+                hosSettings: {
+                  ...state.hosSettings,
+                  cycleRemainingMinutes: Math.max(0, Math.round(cycleMinutes)),
+                },
+              }
+            : {}),
+        })),
+
+      resetHosShift: () =>
+        set((state) => ({
+          hosRemainingMinutes: state.hosSettings.dailyDriveLimitMinutes,
+          breakDueMinutesRemaining: state.hosSettings.breakIntervalMinutes,
+          dutyStatus: 'OFF_DUTY',
+        })),
+
       tickHosMinute: (speedMph) =>
         set((state) => {
           if (state.dutyStatus !== 'DRIVING') return state;
@@ -323,14 +394,21 @@ export const useAppStore = create<AppState>()(
           return {
             hosRemainingMinutes: Math.max(0, state.hosRemainingMinutes - 1),
             breakDueMinutesRemaining: Math.max(0, state.breakDueMinutesRemaining - 1),
+            hosSettings: {
+              ...state.hosSettings,
+              cycleRemainingMinutes: Math.max(
+                0,
+                state.hosSettings.cycleRemainingMinutes - 1,
+              ),
+            },
           };
         }),
 
       takeThirtyMinBreak: () =>
-        set({
-          breakDueMinutesRemaining: 8 * 60,
+        set((state) => ({
+          breakDueMinutesRemaining: state.hosSettings.breakIntervalMinutes,
           dutyStatus: 'OFF_DUTY',
-        }),
+        })),
 
       addRouteStop: (stop) =>
         set((state) => {
@@ -533,6 +611,9 @@ export const useAppStore = create<AppState>()(
         offlineZones: state.offlineZones,
         recentDestinations: state.recentDestinations,
         dutyStatus: state.dutyStatus,
+        hosSettings: state.hosSettings,
+        hosRemainingMinutes: state.hosRemainingMinutes,
+        breakDueMinutesRemaining: state.breakDueMinutesRemaining,
         canopyOverrides: state.canopyOverrides,
         fuelCardOverrides: state.fuelCardOverrides,
         deliveries: state.deliveries,
