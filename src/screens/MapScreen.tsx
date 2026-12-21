@@ -1843,6 +1843,25 @@ export default function MapScreen({
               <Pressable
                 onPress={() => {
                   setShowQuickMenu(false);
+                  setShowAdminModal(true);
+                }}
+                style={[
+                  styles.menuItem,
+                  {
+                    backgroundColor: theme.surfaceElevated,
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.menuItemText, { color: '#F59E0B' }]}>
+                  🛡️ Admin Controls{' '}
+                  {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· 🔒 Login'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setShowQuickMenu(false);
                   setPaywallState({ feature: null });
                 }}
                 style={[
@@ -1873,47 +1892,52 @@ export default function MapScreen({
                   style={styles.menuItem}
                 >
                   <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    ⛽ Fuel & Parking List
+                    ⛽ Fuel &amp; Parking List
                   </Text>
                 </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder('FOOD_FINDER');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    🍔 Truckers Recommendations {!canCommercial ? '🔒 PRO' : ''}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder('DELIVERY_FINDER');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    📦 Delivery Docks {!canCommercial ? '🔒 PRO' : ''}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder?.('FLEET_SETTINGS');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.info }]}>
-                    🏢 Fleet Settings
-                    {!canFleet
-                      ? ' 🔒 FLEET'
-                      : fleetSettings.fleetEnabled
-                        ? ` (${fleetSettings.companyName || fleetSettings.unitNumber || 'ON'})`
-                        : ''}
-                  </Text>
-                </Pressable>
+                {canCommercial && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        onOpenFinder('FOOD_FINDER');
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>
+                        🍔 Truckers Recommendations
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        onOpenFinder('DELIVERY_FINDER');
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>
+                        📦 Delivery Docks
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        onOpenFinder?.('FLEET_SETTINGS');
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Text style={[styles.menuItemText, { color: theme.info }]}>
+                        {canFleet
+                          ? `🏢 Fleet Settings${
+                              fleetSettings.fleetEnabled
+                                ? ` (${fleetSettings.companyName || fleetSettings.unitNumber || 'ON'})`
+                                : ''
+                            }`
+                          : '⚙️ Speed, Governor & Driving Policies'}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
                 <Pressable
                   onPress={() => {
                     setShowQuickMenu(false);
@@ -1922,20 +1946,22 @@ export default function MapScreen({
                   style={styles.menuItem}
                 >
                   <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    🛠️ Services (Free / Fleet / Paid)
+                    🛠️ Services
                   </Text>
                 </Pressable>
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder('TRIP_LOG');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    📒 Mileage Logger & IFTA {!canIfta ? '🔒 PRO' : ''}
-                  </Text>
-                </Pressable>
+                {canIfta && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      onOpenFinder('TRIP_LOG');
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Text style={[styles.menuItemText, { color: theme.text }]}>
+                      📒 Mileage Logger &amp; IFTA
+                    </Text>
+                  </Pressable>
+                )}
               </>
             )}
 
@@ -1973,24 +1999,17 @@ export default function MapScreen({
               </Text>
             </Pressable>
 
-            {destination && (
+            {destination && canMultiStop && (
               <Pressable
                 onPress={() => {
                   setShowQuickMenu(false);
-                  const openPlanner = () => {
-                    setOpenPlanMode(true);
-                    setShowDestinationModal(true);
-                  };
-                  if (!canMultiStop) {
-                    setPaywallState({ feature: 'MULTI_STOP_ROUTING', pendingAction: openPlanner });
-                    return;
-                  }
-                  openPlanner();
+                  setOpenPlanMode(true);
+                  setShowDestinationModal(true);
                 }}
                 style={styles.menuItem}
               >
                 <Text style={[styles.menuItemText, { color: theme.success }]}>
-                  🗺️ Plan Route & Diesel Stops {!canMultiStop ? '🔒 PRO' : ''}
+                  🗺️ Plan Route &amp; Diesel Stops
                 </Text>
               </Pressable>
             )}
@@ -2007,36 +2026,33 @@ export default function MapScreen({
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                if (!canOffline) {
-                  setPaywallState({
-                    feature: 'OFFLINE_ZONES',
-                    pendingAction: () => setShowOfflineZones(true),
-                  });
-                  return;
-                }
-                setShowOfflineZones(true);
-              }}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.text }]}>
-                📥 Offline Zones ({offlineZones.length}) {!canOffline ? '🔒 PRO' : ''}
-              </Text>
-            </Pressable>
+            {canOffline && (
+              <Pressable
+                onPress={() => {
+                  setShowQuickMenu(false);
+                  setShowOfflineZones(true);
+                }}
+                style={styles.menuItem}
+              >
+                <Text style={[styles.menuItemText, { color: theme.text }]}>
+                  📥 Offline Zones ({offlineZones.length})
+                </Text>
+              </Pressable>
+            )}
 
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setShowCloudSettings(true);
-              }}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.info }]}>
-                🔑 API Keys & Cloud Sync
-              </Text>
-            </Pressable>
+            {authSession?.mode === 'ADMIN' && (
+              <Pressable
+                onPress={() => {
+                  setShowQuickMenu(false);
+                  setShowCloudSettings(true);
+                }}
+                style={styles.menuItem}
+              >
+                <Text style={[styles.menuItemText, { color: theme.info }]}>
+                  🔑 API Keys &amp; Cloud Sync
+                </Text>
+              </Pressable>
+            )}
 
             <Pressable
               onPress={() => {
@@ -2046,23 +2062,7 @@ export default function MapScreen({
               style={styles.menuItem}
             >
               <Text style={[styles.menuItemText, { color: theme.info }]}>
-                💬 App Feedback & Bugs
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setShowAdminModal(true);
-              }}
-              style={[
-                styles.menuItem,
-                { borderTopWidth: 1, borderTopColor: theme.border },
-              ]}
-            >
-              <Text style={[styles.menuItemText, { color: '#F59E0B' }]}>
-                🛡️ Admin Controls{' '}
-                {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· 🔒 Login'}
+                💬 App Feedback &amp; Bugs
               </Text>
             </Pressable>
 
