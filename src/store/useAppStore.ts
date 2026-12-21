@@ -96,6 +96,8 @@ export function summarizeFuelCardReports(
 export interface DestinationTarget {
   label: string;
   coordinate: LatLng;
+  visitCount?: number;
+  lastVisitedAt?: number;
 }
 
 export interface CanopyHeightOverride {
@@ -343,12 +345,28 @@ export const useAppStore = create<AppState>()(
           if (!destination) {
             return { destination: null, routeStops: [] };
           }
-          const filteredRecent = state.recentDestinations.filter(
+          const existing = state.recentDestinations.find(
+            (d) => d.label === destination.label,
+          );
+          const updatedEntry: DestinationTarget = {
+            ...destination,
+            visitCount: (existing?.visitCount ?? 0) + 1,
+            lastVisitedAt: Date.now(),
+          };
+          const others = state.recentDestinations.filter(
             (d) => d.label !== destination.label,
           );
+          // Rank saved destinations by most common (visitCount desc), then most recent
+          const ranked = [updatedEntry, ...others]
+            .sort(
+              (a, b) =>
+                (b.visitCount ?? 1) - (a.visitCount ?? 1) ||
+                (b.lastVisitedAt ?? 0) - (a.lastVisitedAt ?? 0),
+            )
+            .slice(0, 5);
           return {
             destination,
-            recentDestinations: [destination, ...filteredRecent].slice(0, 5),
+            recentDestinations: ranked,
           };
         }),
 

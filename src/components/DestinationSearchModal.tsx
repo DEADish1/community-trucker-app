@@ -221,9 +221,17 @@ export default function DestinationSearchModal({
       );
     }
 
-    const recent: SearchCandidate[] = recentDestinations.map((r) => ({
+    const sortedCommon = [...recentDestinations].sort(
+      (a, b) =>
+        (b.visitCount ?? 1) - (a.visitCount ?? 1) ||
+        (b.lastVisitedAt ?? 0) - (a.lastVisitedAt ?? 0),
+    );
+    const recent: SearchCandidate[] = sortedCommon.map((r) => ({
       label: r.label,
-      subtitle: 'Recent Destination',
+      subtitle:
+        (r.visitCount ?? 1) > 1
+          ? `Most Common Destination · ${r.visitCount} trips`
+          : 'Common Destination',
       coordinate: r.coordinate,
     }));
     const seen = new Set(recent.map((r) => r.label));

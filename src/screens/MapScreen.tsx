@@ -160,7 +160,6 @@ export default function MapScreen({
   const removeRouteStop = useAppStore((s) => s.removeRouteStop);
   const completeCurrentStop = useAppStore((s) => s.completeCurrentStop);
   const destination = useAppStore((s) => s.destination);
-  const recentDestinations = useAppStore((s) => s.recentDestinations);
   const setDestination = useAppStore((s) => s.setDestination);
   const hosRemainingMinutes = useAppStore((s) => s.hosRemainingMinutes);
   const breakDueMinutesRemaining = useAppStore((s) => s.breakDueMinutesRemaining);
@@ -2100,31 +2099,6 @@ export default function MapScreen({
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 4 }]}>
-                RECENT DESTINATIONS
-              </Text>
-              {recentDestinations.map((dest) => {
-                const active = destination?.label === dest.label;
-                return (
-                  <Pressable
-                    key={dest.label}
-                    onPress={() => {
-                      setDestination(dest);
-                      setShowQuickMenu(false);
-                    }}
-                    style={styles.menuItem}
-                  >
-                    <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      🎯 {dest.label}
-                    </Text>
-                    {active && (
-                      <Text style={{ color: theme.success, fontWeight: '900' }}>
-                        ✓
-                      </Text>
-                    )}
-                  </Pressable>
-                );
-              })}
               {destination && (
                 <Pressable
                   onPress={() => {
