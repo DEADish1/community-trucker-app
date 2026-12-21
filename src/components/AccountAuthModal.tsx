@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -46,6 +47,7 @@ export default function AccountAuthModal({
   const [emailInput, setEmailInput] = useState('');
   const [displayNameInput, setDisplayNameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
 
   const [fleetCodeInput, setFleetCodeInput] = useState('');
   const [truckNumberInput, setTruckNumberInput] = useState('');
@@ -65,7 +67,12 @@ export default function AccountAuthModal({
   }, [visible, initialTab, session]);
 
   const handleUserSubmit = () => {
+    Keyboard.dismiss();
     setErrorText(null);
+    if (creatingUser && passwordInput.trim() !== confirmPasswordInput.trim()) {
+      setErrorText('Passwords do not match.');
+      return;
+    }
     const res = creatingUser
       ? registerUserAccount({
           emailOrHandle: emailInput,
@@ -81,6 +88,7 @@ export default function AccountAuthModal({
       return;
     }
     setPasswordInput('');
+    setConfirmPasswordInput('');
     onSignedIn?.('USER');
     onClose();
   };
@@ -306,6 +314,54 @@ export default function AccountAuthModal({
                     { backgroundColor: theme.surface, borderColor: theme.border },
                   ]}
                 >
+                  <View
+                    style={[
+                      styles.tabBar,
+                      { backgroundColor: theme.bg, borderColor: theme.border },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => {
+                        setCreatingUser(false);
+                        setErrorText(null);
+                      }}
+                      style={[
+                        styles.tabBtn,
+                        { backgroundColor: !creatingUser ? theme.primary : 'transparent' },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: !creatingUser ? '#FFFFFF' : theme.textMuted,
+                          fontWeight: '900',
+                          fontSize: 13,
+                        }}
+                      >
+                        Sign In
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setCreatingUser(true);
+                        setErrorText(null);
+                      }}
+                      style={[
+                        styles.tabBtn,
+                        { backgroundColor: creatingUser ? theme.success : 'transparent' },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: creatingUser ? '#FFFFFF' : theme.textMuted,
+                          fontWeight: '900',
+                          fontSize: 13,
+                        }}
+                      >
+                        Create Account
+                      </Text>
+                    </Pressable>
+                  </View>
+
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
                     {creatingUser ? 'Create Driver User Account' : 'Driver User Sign-In'}
                   </Text>
@@ -370,6 +426,30 @@ export default function AccountAuthModal({
                       { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border },
                     ]}
                   />
+
+                  {creatingUser && (
+                    <>
+                      <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
+                        Confirm Password
+                      </Text>
+                      <TextInput
+                        value={confirmPasswordInput}
+                        onChangeText={setConfirmPasswordInput}
+                        placeholder="Re-enter password"
+                        placeholderTextColor={theme.textMuted}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        spellCheck={false}
+                        autoComplete="off"
+                        textContentType="none"
+                        style={[
+                          styles.input,
+                          { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border },
+                        ]}
+                      />
+                    </>
+                  )}
 
                   {errorText && (
                     <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>
