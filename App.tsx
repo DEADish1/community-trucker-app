@@ -124,7 +124,7 @@ export default function App() {
           </View>
           <View style={styles.splashFooter}>
             <Text style={styles.splashFrom}>from</Text>
-            <Text style={styles.splashCompany}>KB Software</Text>
+            <Text style={styles.splashCompany}>KB Software Productions</Text>
           </View>
         </View>
       </Modal>

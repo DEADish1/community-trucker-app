@@ -2082,7 +2082,7 @@ export default function MapScreen({
                     Community Trucker
                   </Text>
                   <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
-                    KB Software · v1.1.0
+                    KB Software Productions · v1.1.0
                   </Text>
                 </View>
               </View>
