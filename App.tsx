@@ -42,6 +42,9 @@ const SCREEN_FEATURE_GATES: Partial<Record<Exclude<ActiveModalScreen, null>, Pai
 export default function App() {
   const themeMode = useAppStore((s) => s.themeMode);
   const theme = getTheme(themeMode);
+  const destination = useAppStore((s) => s.destination);
+  const routeStops = useAppStore((s) => s.routeStops);
+  const hasActiveRoute = destination !== null || routeStops.length > 0;
   const subscriptionTier = useSubscriptionStore((s) => s.tier);
   const [activeScreen, setActiveScreen] = useState<ActiveModalScreen>(null);
   const [paywallRequest, setPaywallRequest] = useState<{
@@ -124,7 +127,7 @@ export default function App() {
           if (target) setActiveScreen(target);
         }}
       />
-      {!showSplash && updateInfo && updateInfo.status === 'READY' && (
+      {!showSplash && !hasActiveRoute && updateInfo && updateInfo.status === 'READY' && (
         <View style={styles.updateBanner}>
           <View style={{ flex: 1 }}>
             <Text style={styles.updateTitle}>Update Ready</Text>
@@ -135,6 +138,7 @@ export default function App() {
           <Pressable
             disabled={isRestartingUpdate}
             onPress={() => {
+              if (hasActiveRoute) return;
               setIsRestartingUpdate(true);
               void applyDownloadedUpdate().then((ok) => {
                 if (!ok) setIsRestartingUpdate(false);
