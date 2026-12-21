@@ -109,8 +109,17 @@ export interface CanopyHeightOverride {
 export type HosRuleSet =
   | 'US_70_8'
   | 'US_60_7'
-  | 'CA_70_7'
   | 'PASSENGER_10'
+  | 'US_SHORTHAUL'
+  | 'US_OILFIELD'
+  | 'US_AG_EXEMPT'
+  | 'CA_INTRASTATE'
+  | 'TX_INTRASTATE'
+  | 'FL_INTRASTATE'
+  | 'AK_INTRASTATE'
+  | 'WA_INTRASTATE'
+  | 'CA_70_7'
+  | 'CA_120_14'
   | 'CUSTOM';
 
 export interface HosSettings {

@@ -24,16 +24,22 @@ interface HosSettingsModalProps {
   onClose: () => void;
 }
 
+type RuleCategory = 'ALL' | 'FEDERAL' | 'STATE' | 'CANADA';
+
 const RULE_PRESETS: {
   key: HosRuleSet;
+  category: Exclude<RuleCategory, 'ALL'> | 'CUSTOM';
+  code: string;
   label: string;
   sub: string;
   patch: Partial<HosSettings>;
 }[] = [
   {
     key: 'US_70_8',
-    label: 'US 70hr / 8-Day',
-    sub: '11h drive · 14h shift · 8h break',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.3(b)(2)',
+    label: 'Federal Property · 70hr / 8-Day',
+    sub: '11h drive · 14h shift · 8h/30m break · 70h/8d',
     patch: {
       ruleSet: 'US_70_8',
       dailyDriveLimitMinutes: 11 * 60,
@@ -44,8 +50,10 @@ const RULE_PRESETS: {
   },
   {
     key: 'US_60_7',
-    label: 'US 60hr / 7-Day',
-    sub: '11h drive · 14h shift · 8h break',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.3(b)(1)',
+    label: 'Federal Property · 60hr / 7-Day',
+    sub: '11h drive · 14h shift · 8h/30m break · 60h/7d',
     patch: {
       ruleSet: 'US_60_7',
       dailyDriveLimitMinutes: 11 * 60,
@@ -55,9 +63,137 @@ const RULE_PRESETS: {
     },
   },
   {
+    key: 'PASSENGER_10',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.5(a)',
+    label: 'Federal Passenger · 10hr / 15hr',
+    sub: '10h drive · 15h on-duty · 70h/8d (no 30m break req.)',
+    patch: {
+      ruleSet: 'PASSENGER_10',
+      dailyDriveLimitMinutes: 10 * 60,
+      breakIntervalMinutes: 10 * 60,
+      shiftWindowMinutes: 15 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'US_SHORTHAUL',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.1(e)(1)',
+    label: 'Federal Short-Haul (150 Air-Mi)',
+    sub: '11h drive · 14h shift · Same work reporting location',
+    patch: {
+      ruleSet: 'US_SHORTHAUL',
+      dailyDriveLimitMinutes: 11 * 60,
+      breakIntervalMinutes: 14 * 60,
+      shiftWindowMinutes: 14 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'US_OILFIELD',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.1(d)',
+    label: 'Federal Oilfield (24-Hr Restart)',
+    sub: '11h drive · 14h shift · Wait time excluded · 70h/8d',
+    patch: {
+      ruleSet: 'US_OILFIELD',
+      dailyDriveLimitMinutes: 11 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 14 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'US_AG_EXEMPT',
+    category: 'FEDERAL',
+    code: '49 CFR § 395.1(k)',
+    label: 'Federal Agricultural (150 Air-Mi)',
+    sub: 'Planting/harvest ag exemption · 11h base outside zone',
+    patch: {
+      ruleSet: 'US_AG_EXEMPT',
+      dailyDriveLimitMinutes: 11 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 14 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'CA_INTRASTATE',
+    category: 'STATE',
+    code: 'CA · 13 CCR § 1212.5',
+    label: 'California Intrastate',
+    sub: '12h drive · 16h shift · 80h/8d (10h off-duty)',
+    patch: {
+      ruleSet: 'CA_INTRASTATE',
+      dailyDriveLimitMinutes: 12 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 16 * 60,
+      cycleLimitMinutes: 80 * 60,
+    },
+  },
+  {
+    key: 'TX_INTRASTATE',
+    category: 'STATE',
+    code: 'TX · 37 TAC § 4.12',
+    label: 'Texas Intrastate',
+    sub: '12h drive · 15h shift · 70h/7d (8h off-duty)',
+    patch: {
+      ruleSet: 'TX_INTRASTATE',
+      dailyDriveLimitMinutes: 12 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 15 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'FL_INTRASTATE',
+    category: 'STATE',
+    code: 'FL · FS § 316.302',
+    label: 'Florida Intrastate',
+    sub: '12h drive · 16h shift · 70h/7d (10h off-duty)',
+    patch: {
+      ruleSet: 'FL_INTRASTATE',
+      dailyDriveLimitMinutes: 12 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 16 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'AK_INTRASTATE',
+    category: 'STATE',
+    code: 'AK · 49 CFR § 395.1(h)',
+    label: 'Alaska Intrastate',
+    sub: '15h drive · 20h shift · 70h/7d (or 80h/8d)',
+    patch: {
+      ruleSet: 'AK_INTRASTATE',
+      dailyDriveLimitMinutes: 15 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 20 * 60,
+      cycleLimitMinutes: 70 * 60,
+    },
+  },
+  {
+    key: 'WA_INTRASTATE',
+    category: 'STATE',
+    code: 'WA · WAC 480-30 / 446-65',
+    label: 'Washington Intrastate',
+    sub: '11h drive · 14h shift · 60h/7d',
+    patch: {
+      ruleSet: 'WA_INTRASTATE',
+      dailyDriveLimitMinutes: 11 * 60,
+      breakIntervalMinutes: 8 * 60,
+      shiftWindowMinutes: 14 * 60,
+      cycleLimitMinutes: 60 * 60,
+    },
+  },
+  {
     key: 'CA_70_7',
-    label: 'Canada 70hr / 7-Day',
-    sub: '13h drive · 14h on-duty',
+    category: 'CANADA',
+    code: 'SOR/2005-313 § 26',
+    label: 'Canada Cycle 1 (South of 60°N)',
+    sub: '13h drive · 14h on-duty · 70h/7d',
     patch: {
       ruleSet: 'CA_70_7',
       dailyDriveLimitMinutes: 13 * 60,
@@ -67,21 +203,25 @@ const RULE_PRESETS: {
     },
   },
   {
-    key: 'PASSENGER_10',
-    label: '10h Passenger / Short',
-    sub: '10h drive · 15h on-duty',
+    key: 'CA_120_14',
+    category: 'CANADA',
+    code: 'SOR/2005-313 § 27',
+    label: 'Canada Cycle 2 (South of 60°N)',
+    sub: '13h drive · 14h on-duty · 120h/14d',
     patch: {
-      ruleSet: 'PASSENGER_10',
-      dailyDriveLimitMinutes: 10 * 60,
+      ruleSet: 'CA_120_14',
+      dailyDriveLimitMinutes: 13 * 60,
       breakIntervalMinutes: 8 * 60,
-      shiftWindowMinutes: 15 * 60,
-      cycleLimitMinutes: 70 * 60,
+      shiftWindowMinutes: 14 * 60,
+      cycleLimitMinutes: 120 * 60,
     },
   },
   {
     key: 'CUSTOM',
-    label: 'Custom Rules',
-    sub: 'Set your own limits below',
+    category: 'CUSTOM',
+    code: 'Manual',
+    label: 'Custom Rules / Carrier Override',
+    sub: 'Set your own drive, break & cycle limits below',
     patch: { ruleSet: 'CUSTOM' },
   },
 ];
@@ -112,6 +252,7 @@ export default function HosSettingsModal({
   const resetHosShift = useAppStore((s) => s.resetHosShift);
 
   const [ruleSet, setRuleSet] = useState<HosRuleSet>(hosSettings.ruleSet);
+  const [ruleFilter, setRuleFilter] = useState<RuleCategory>('ALL');
   const [driveLimitHrs, setDriveLimitHrs] = useState('');
   const [breakIntervalHrs, setBreakIntervalHrs] = useState('');
   const [driveHrs, setDriveHrs] = useState('');
@@ -240,8 +381,41 @@ export default function HosSettingsModal({
 
           {/* Rule Set Presets */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.label, { color: theme.textMuted }]}>HOS Rule Set</Text>
-            {RULE_PRESETS.map((preset) => {
+            <Text style={[styles.label, { color: theme.textMuted }]}>
+              HOS Rule Set (Federal &amp; State DOT Codes)
+            </Text>
+            <View style={styles.chipRow}>
+              {(
+                [
+                  { key: 'ALL' as const, label: 'All' },
+                  { key: 'FEDERAL' as const, label: 'Federal DOT' },
+                  { key: 'STATE' as const, label: 'State' },
+                  { key: 'CANADA' as const, label: 'Canada' },
+                ]
+              ).map((f) => {
+                const active = ruleFilter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => setRuleFilter(f.key)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active ? theme.primary : theme.surfaceElevated,
+                        borderColor: active ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 11 }}>
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {RULE_PRESETS.filter(
+              (p) => ruleFilter === 'ALL' || p.category === ruleFilter || p.category === 'CUSTOM',
+            ).map((preset) => {
               const active = ruleSet === preset.key;
               return (
                 <Pressable
@@ -255,10 +429,15 @@ export default function HosSettingsModal({
                     },
                   ]}
                 >
-                  <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 14 }}>
-                    {active ? '✓ ' : ''}
-                    {preset.label}
-                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 13, flex: 1 }}>
+                      {active ? '✓ ' : ''}
+                      {preset.label}
+                    </Text>
+                    <Text style={{ color: active ? '#7DD3FC' : theme.info, fontSize: 10, fontWeight: '900' }}>
+                      {preset.code}
+                    </Text>
+                  </View>
                   <Text style={{ color: active ? '#BFDBFE' : theme.textMuted, fontSize: 11, fontWeight: '600' }}>
                     {preset.sub}
                   </Text>
