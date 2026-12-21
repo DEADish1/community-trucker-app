@@ -46,6 +46,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanSpec[] = [
     badgeColor: '#2563EB',
     highlights: [
       'Everything in Free Safety +',
+      'Speed governor, ±12 MPH offset & driving policies',
       'Multi-stop route planner & diesel-along-route stops',
       'IFTA trip & fuel mileage log + CSV export',
       'Offline corridor map & road sign packs',

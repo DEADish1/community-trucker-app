@@ -534,12 +534,12 @@ export default function FleetSettingsScreen({
                 ]}
               >
                 <Text style={[styles.sectionEyebrow, { color: theme.warning }]}>
-                  COMPANY POLICIES & SPEED GOVERNOR
+                  SPEED, GOVERNOR &amp; DRIVING POLICIES
                 </Text>
                 <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
                   {fleet.companyName.trim() || authSession?.mode === 'FLEET_TRUCK'
-                    ? `Governed cap for ${fleet.companyName.trim() || (authSession?.mode === 'FLEET_TRUCK' ? authSession.companyName : '')} (saved per company)`
-                    : 'Enter Carrier / Fleet Name above or sign in with Fleet + Truck # to enforce a company governor'}
+                    ? `Governed cap for ${fleet.companyName.trim() || (authSession?.mode === 'FLEET_TRUCK' ? authSession.companyName : '')} (saved per carrier)`
+                    : 'Set a personal speed governor, ±12 MPH limit offset, and clearance margin — or sign in with Fleet + Truck # for carrier policy'}
                 </Text>
                 <View style={styles.chipWrap}>
                   {SPEED_CAPS.map((item) => {

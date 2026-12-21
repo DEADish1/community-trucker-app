@@ -28,7 +28,7 @@ export type ActiveModalScreen =
   | 'TRIP_LOG';
 
 const SCREEN_FEATURE_GATES: Partial<Record<Exclude<ActiveModalScreen, null>, PaidFeatureKey>> = {
-  FLEET_SETTINGS: 'FLEET_MANAGEMENT',
+  FLEET_SETTINGS: 'COMMERCIAL_TOOLS',
   FOOD_FINDER: 'COMMERCIAL_TOOLS',
   DELIVERY_FINDER: 'COMMERCIAL_TOOLS',
   TRIP_LOG: 'IFTA_LOG',
