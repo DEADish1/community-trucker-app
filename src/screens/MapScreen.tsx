@@ -1816,30 +1816,30 @@ export default function MapScreen({
                   </Pressable>
                 </>
               )}
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setShowAccountModal(true);
-                }}
-                style={[
-                  styles.menuItem,
-                  {
-                    backgroundColor: theme.surfaceElevated,
-                    borderBottomWidth: 1,
-                    borderBottomColor: theme.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.menuItemText, { color: theme.info }]}>
-                  {authSession?.mode === 'ADMIN'
-                    ? `🛡️ Admin Signed In (${subscriptionTier})`
-                    : authSession?.mode === 'FLEET_TRUCK'
+              {authSession?.mode !== 'ADMIN' && (
+                <Pressable
+                  onPress={() => {
+                    setShowQuickMenu(false);
+                    setShowAccountModal(true);
+                  }}
+                  style={[
+                    styles.menuItem,
+                    {
+                      backgroundColor: theme.surfaceElevated,
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.menuItemText, { color: theme.info }]}>
+                    {authSession?.mode === 'FLEET_TRUCK'
                       ? `🚛 Truck #${authSession.truckNumber} · ${authSession.fleetCode}`
                       : authSession?.mode === 'USER'
                         ? `👤 ${authSession.displayName}`
                         : '🔐 Sign In (User or Fleet #)'}
-                </Text>
-              </Pressable>
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => {
                   setShowQuickMenu(false);
