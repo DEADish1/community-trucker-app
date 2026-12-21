@@ -138,6 +138,10 @@ function getSafetyColor(score: number): string {
   return '#EF4444';
 }
 
+// Admin Controls are strictly restricted to owner-device builds (pass EXPO_PUBLIC_OWNER_ADMIN=1).
+// Public/GitHub/tester builds leave this false so Admin Controls never appear.
+const IS_OWNER_ADMIN_BUILD = process.env.EXPO_PUBLIC_OWNER_ADMIN === '1';
+
 export default function MapScreen({
   onOpenTruckProfiles,
   onOpenFinder,
@@ -1816,7 +1820,7 @@ export default function MapScreen({
                   </Pressable>
                 </>
               )}
-              {authSession?.mode !== 'ADMIN' && (
+              {(!IS_OWNER_ADMIN_BUILD || authSession?.mode !== 'ADMIN') && (
                 <Pressable
                   onPress={() => {
                     setShowQuickMenu(false);
@@ -1833,32 +1837,34 @@ export default function MapScreen({
                 >
                   <Text style={[styles.menuItemText, { color: theme.info }]}>
                     {authSession?.mode === 'FLEET_TRUCK'
-                      ? `🚛 Truck #${authSession.truckNumber} · ${authSession.fleetCode}`
+                      ? `🚛  Truck #${authSession.truckNumber} · ${authSession.fleetCode}`
                       : authSession?.mode === 'USER'
-                        ? `👤 ${authSession.displayName}`
-                        : '🔐 Sign In (User or Fleet #)'}
+                        ? `👤  ${authSession.displayName}`
+                        : '🔐  Sign In (User or Fleet #)'}
                   </Text>
                 </Pressable>
               )}
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setShowAdminModal(true);
-                }}
-                style={[
-                  styles.menuItem,
-                  {
-                    backgroundColor: theme.surfaceElevated,
-                    borderBottomWidth: 1,
-                    borderBottomColor: theme.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.menuItemText, { color: '#F59E0B' }]}>
-                  🛡️ Admin Controls{' '}
-                  {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· 🔒 Login'}
-                </Text>
-              </Pressable>
+              {IS_OWNER_ADMIN_BUILD && (
+                <Pressable
+                  onPress={() => {
+                    setShowQuickMenu(false);
+                    setShowAdminModal(true);
+                  }}
+                  style={[
+                    styles.menuItem,
+                    {
+                      backgroundColor: theme.surfaceElevated,
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.menuItemText, { color: '#F59E0B' }]}>
+                    🛡️  Admin Controls{' '}
+                    {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· 🔒 Login'}
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => {
                   setShowQuickMenu(false);
@@ -2603,13 +2609,15 @@ export default function MapScreen({
         onClose={() => setShowFeedbackModal(false)}
       />
 
-      {/* Admin Login Gate & QA Control Panel (Settings -> Admin Controls) */}
-      <AdminSettingsModal
-        visible={showAdminModal}
-        theme={theme}
-        onSyncReset={() => setPendingSyncCount(getPendingSyncCount())}
-        onClose={() => setShowAdminModal(false)}
-      />
+      {/* Admin Login Gate & QA Control Panel (owner-device builds only) */}
+      {IS_OWNER_ADMIN_BUILD && (
+        <AdminSettingsModal
+          visible={showAdminModal}
+          theme={theme}
+          onSyncReset={() => setPendingSyncCount(getPendingSyncCount())}
+          onClose={() => setShowAdminModal(false)}
+        />
+      )}
 
       {/* User Account & Direct Fleet + Truck # Sign-In Modal */}
       <AccountAuthModal
