@@ -1884,6 +1884,9 @@ export default function MapScreen({
               </Pressable>
             {onOpenFinder && (
               <>
+                <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10 }]}>
+                  TOOLS &amp; FINDERS
+                </Text>
                 <Pressable
                   onPress={() => {
                     setShowQuickMenu(false);
@@ -1892,7 +1895,7 @@ export default function MapScreen({
                   style={styles.menuItem}
                 >
                   <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    ⛽ Fuel &amp; Parking List
+                    ⛽  Fuel &amp; Parking List
                   </Text>
                 </Pressable>
                 {canCommercial && (
@@ -1905,7 +1908,7 @@ export default function MapScreen({
                       style={styles.menuItem}
                     >
                       <Text style={[styles.menuItemText, { color: theme.text }]}>
-                        🍔 Truckers Recommendations
+                        🍔  Truckers Recommendations
                       </Text>
                     </Pressable>
                     <Pressable
@@ -1916,7 +1919,7 @@ export default function MapScreen({
                       style={styles.menuItem}
                     >
                       <Text style={[styles.menuItemText, { color: theme.text }]}>
-                        📦 Delivery Docks
+                        📦  Delivery Docks
                       </Text>
                     </Pressable>
                     <Pressable
@@ -1928,12 +1931,12 @@ export default function MapScreen({
                     >
                       <Text style={[styles.menuItemText, { color: theme.info }]}>
                         {canFleet
-                          ? `🏢 Fleet Settings${
+                          ? `🏢  Fleet Settings${
                               fleetSettings.fleetEnabled
                                 ? ` (${fleetSettings.companyName || fleetSettings.unitNumber || 'ON'})`
                                 : ''
                             }`
-                          : '⚙️ Speed, Governor & Driving Policies'}
+                          : '⚙️  Speed, Governor & Policies'}
                       </Text>
                     </Pressable>
                   </>
@@ -1946,7 +1949,7 @@ export default function MapScreen({
                   style={styles.menuItem}
                 >
                   <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    🛠️ Services
+                    🛠️  Services
                   </Text>
                 </Pressable>
                 {canIfta && (
@@ -1958,24 +1961,28 @@ export default function MapScreen({
                     style={styles.menuItem}
                   >
                     <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      📒 Mileage Logger &amp; IFTA
+                      📒  Mileage Logger &amp; IFTA
                     </Text>
                   </Pressable>
                 )}
               </>
             )}
 
+            <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 }]}>
+              PREFERENCES
+            </Text>
+
             <Pressable
               onPress={() => cycleThemePreference()}
               onLongPress={() => toggleTheme()}
-              style={[styles.menuItem, { borderTopWidth: 1, borderTopColor: theme.border }]}
+              style={styles.menuItem}
             >
               <Text style={[styles.menuItemText, { color: theme.text }]}>
                 {themePreference === 'auto'
-                  ? `🌅 Theme: Auto Solar (${themeMode === 'day' ? 'Day' : 'Night'})`
+                  ? `🌅  Theme: Auto (${themeMode === 'day' ? 'Day' : 'Night'})`
                   : themeMode === 'night'
-                    ? '🌙 Theme: Night (Tap for Day / Auto)'
-                    : '☀️ Theme: Day (Tap for Auto)'}
+                    ? '🌙  Theme: Night'
+                    : '☀️  Theme: Day'}
               </Text>
             </Pressable>
 
@@ -1984,7 +1991,7 @@ export default function MapScreen({
               style={styles.menuItem}
             >
               <Text style={[styles.menuItemText, { color: theme.text }]}>
-                {voiceAlertsEnabled ? '🔊 Voice Alerts: ON' : '🔇 Voice Alerts: OFF'}
+                {voiceAlertsEnabled ? '🔊  Voice Alerts: ON' : '🔇  Voice Alerts: OFF'}
               </Text>
             </Pressable>
 
@@ -1994,8 +2001,8 @@ export default function MapScreen({
             >
               <Text style={[styles.menuItemText, { color: theme.text }]}>
                 {unitMode === 'METRIC'
-                  ? '🍁 Units: Canada (KM/H · km)'
-                  : '🇺🇸 Units: US (MPH · mi)'}
+                  ? '🍁  Units: Metric (KM/H · km)'
+                  : '🇺🇸  Units: US (MPH · mi)'}
               </Text>
             </Pressable>
 
@@ -2009,7 +2016,7 @@ export default function MapScreen({
                 style={styles.menuItem}
               >
                 <Text style={[styles.menuItemText, { color: theme.success }]}>
-                  🗺️ Plan Route &amp; Diesel Stops
+                  🗺️  Plan Route &amp; Diesel Stops
                 </Text>
               </Pressable>
             )}
@@ -2022,7 +2029,7 @@ export default function MapScreen({
               style={styles.menuItem}
             >
               <Text style={[styles.menuItemText, { color: theme.text }]}>
-                ⏱️ HOS Settings &amp; Clocks ({hosHours}h {hosMins}m)
+                ⏱️  HOS Settings ({hosHours}h {hosMins}m)
               </Text>
             </Pressable>
 
@@ -2035,10 +2042,14 @@ export default function MapScreen({
                 style={styles.menuItem}
               >
                 <Text style={[styles.menuItemText, { color: theme.text }]}>
-                  📥 Offline Zones ({offlineZones.length})
+                  📥  Offline Zones ({offlineZones.length})
                 </Text>
               </Pressable>
             )}
+
+            <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 }]}>
+              SUPPORT
+            </Text>
 
             {authSession?.mode === 'ADMIN' && (
               <Pressable
@@ -2049,7 +2060,7 @@ export default function MapScreen({
                 style={styles.menuItem}
               >
                 <Text style={[styles.menuItemText, { color: theme.info }]}>
-                  🔑 API Keys &amp; Cloud Sync
+                  🔑  API Keys &amp; Cloud Sync
                 </Text>
               </Pressable>
             )}
@@ -2062,7 +2073,7 @@ export default function MapScreen({
               style={styles.menuItem}
             >
               <Text style={[styles.menuItemText, { color: theme.info }]}>
-                💬 App Feedback &amp; Bugs
+                💬  App Feedback &amp; Bugs
               </Text>
             </Pressable>
 
@@ -2909,23 +2920,24 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   panelHeader: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '900',
-    letterSpacing: 0.6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    letterSpacing: 0.9,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 11,
-    borderRadius: 10,
-    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 10,
   },
   menuItemText: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
   stopsSection: {
