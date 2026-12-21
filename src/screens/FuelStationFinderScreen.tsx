@@ -277,9 +277,20 @@ export default function FuelStationFinderScreen({
                       </Text>
                     )}
                   </View>
-                  <Text style={[styles.price, { color: theme.success }]}>
-                    ${station.dieselPriceCash.toFixed(2)}
-                  </Text>
+                  <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                    <Text style={{ color: '#EF4444', fontWeight: '900', fontSize: 13 }}>
+                      GAS{' '}
+                      {station.gasPriceCash && station.gasPriceCash > 0
+                        ? `$${station.gasPriceCash.toFixed(2)}`
+                        : '--'}
+                    </Text>
+                    <Text style={{ color: '#22C55E', fontWeight: '900', fontSize: 14 }}>
+                      DSL{' '}
+                      {station.dieselPriceCash > 0
+                        ? `$${station.dieselPriceCash.toFixed(2)}`
+                        : '--'}
+                    </Text>
+                  </View>
                   <Pressable
                     onPress={() => {
                       if (!canCommercialCards) {
@@ -336,8 +347,12 @@ export default function FuelStationFinderScreen({
                   </Text>
                 )}
                 <Text style={[styles.meta, { color: theme.textMuted }]}>
-                  Credit ${station.dieselPriceCredit.toFixed(2)} · DEF $
-                  {station.defPrice.toFixed(2)} · Parking: {station.parkingStatus.replace('_', ' ')}
+                  Dsl Credit{' '}
+                  {station.dieselPriceCredit > 0
+                    ? `$${station.dieselPriceCredit.toFixed(2)}`
+                    : '--'}{' '}
+                  · DEF {station.defPrice > 0 ? `$${station.defPrice.toFixed(2)}` : '--'} ·{' '}
+                  Parking: {station.parkingStatus.replace('_', ' ')}
                 </Text>
                 <View style={styles.canopyRow}>
                   <Text

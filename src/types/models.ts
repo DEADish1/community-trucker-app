@@ -125,7 +125,10 @@ export interface FuelStation {
   longitude: number;
   dieselPriceCash: number;
   dieselPriceCredit: number;
+  gasPriceCash?: number;
+  gasPriceCredit?: number;
   defPrice: number;
+  priceSource?: 'OSM' | 'DRIVER' | 'UNKNOWN';
   priceUpdatedAt: number;
   truckerRating: number; // 1 to 5
   amenities: ('SHOWERS' | 'CAT_SCALE' | 'OVERNIGHT_PARKING' | 'LAUNDRY' | 'REPAIR_SHOP')[];

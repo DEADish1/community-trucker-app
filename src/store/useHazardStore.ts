@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { MOCK_HAZARDS } from '../data/mockData';
 import { HazardType, RoadHazard } from '../types/models';
 import { safeStorage } from './storage';
 
@@ -17,7 +16,7 @@ interface HazardState {
 export const useHazardStore = create<HazardState>()(
   persist(
     (set) => ({
-      hazards: MOCK_HAZARDS,
+      hazards: [],
 
       addHazard: (type, latitude, longitude) => {
         const now = Date.now();
@@ -57,7 +56,15 @@ export const useHazardStore = create<HazardState>()(
     }),
     {
       name: 'community-road-hazards',
+      version: 2,
       storage: createJSONStorage(() => safeStorage),
+      migrate: (persistedState) => {
+        const persisted = (persistedState as Partial<HazardState>) ?? {};
+        const cleaned = Array.isArray(persisted.hazards)
+          ? persisted.hazards.filter((h) => !/^haz-\d+$/.test(h.id))
+          : [];
+        return { hazards: cleaned };
+      },
       partialize: (state) => ({ hazards: state.hazards }),
       onRehydrateStorage: () => (state) => {
         state?.pruneExpired();

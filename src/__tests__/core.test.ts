@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MOCK_FUEL_STATIONS,
   MOCK_ROUTE_DESTINATION,
   MOCK_ROUTE_ORIGIN,
+  MOCK_SAFETY_SEGMENTS,
+  MOCK_SERVICES,
 } from '../data/mockData';
 import {
   getPendingSyncBreakdown,
@@ -157,6 +160,8 @@ test('useHazardStore adds 2-hour hazards, upvotes, and prunes expired', () => {
 });
 
 test('useSafetyStore updates segment scores and avoid list', () => {
+  assert.equal(Object.keys(useSafetyStore.getState().segments).length, 0);
+  useSafetyStore.getState().setSegments(MOCK_SAFETY_SEGMENTS);
   const segId = 'seg-i80-joliet';
   const before = useSafetyStore.getState().segments[segId].safetyScore;
 
@@ -184,6 +189,7 @@ test('useSafetyStore updates segment scores and avoid list', () => {
 });
 
 test('useAppStore manages route stops, fuel updates, and theme toggle', () => {
+  useAppStore.getState().mergeLivePois(MOCK_FUEL_STATIONS, [], MOCK_SERVICES);
   const initialTheme = useAppStore.getState().themeMode;
   useAppStore.getState().toggleTheme();
   assert.notEqual(useAppStore.getState().themeMode, initialTheme);
@@ -385,6 +391,7 @@ test('routingService returns mock truck route and decodes HERE polyline', async 
 });
 
 test('Track 1-5 helpers: off-route detection, polyline bridge warning, offline zone lookup, and local sync queue', async () => {
+  useAppStore.getState().mergeLivePois(MOCK_FUEL_STATIONS, [], []);
   const line = [
     { latitude: 41.54, longitude: -87.95 },
     { latitude: 41.54, longitude: -87.85 },
@@ -492,6 +499,26 @@ test('Track 1-5 helpers: off-route detection, polyline bridge warning, offline z
   assert.ok(along[0].detourMiles <= along[1].detourMiles);
 
   // Fuel station canopy height input, confirmation, and preservation on mergeLivePois
+  useAppStore.getState().mergeLivePois(
+    [
+      {
+        id: 'osm-test-fuel',
+        name: 'Real OSM Fuel',
+        brand: 'Pilot',
+        latitude: 41.55,
+        longitude: -87.9,
+        dieselPriceCash: 0,
+        dieselPriceCredit: 0,
+        defPrice: 0,
+        priceUpdatedAt: Date.now(),
+        truckerRating: 0,
+        amenities: ['OVERNIGHT_PARKING'],
+        parkingStatus: 'OPEN',
+      },
+    ],
+    [],
+    [],
+  );
   useAppStore.getState().setFuelCanopyHeight('osm-test-fuel', 166);
   let st = useAppStore.getState().fuelStations.find((f) => f.id === 'osm-test-fuel');
   assert.equal(st?.canopyHeightInches, 166);
@@ -652,6 +679,7 @@ test('useFleetStore policies, fuel/service matching, speed governor, and clearan
 
 test('stop arrival progression, fuel price update, profile deletion, and sync queue breakdown', async () => {
   resetSyncQueue();
+  useAppStore.getState().mergeLivePois(MOCK_FUEL_STATIONS, [], []);
 
   // Multi-stop arrival progression
   useAppStore.getState().setDestination({
@@ -880,6 +908,7 @@ test('in-app fleet roster & dispatch assignment lifecycle', () => {
 });
 
 test('fleet fuel card catalog and station compatibility reporting', () => {
+  useAppStore.getState().mergeLivePois(MOCK_FUEL_STATIONS, [], []);
   assert.ok(AVAILABLE_FLEET_CARDS.length >= 20);
   for (const expected of [
     'Comdata',

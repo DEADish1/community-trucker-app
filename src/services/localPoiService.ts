@@ -383,6 +383,15 @@ function cleanNominatimName(displayName: string | undefined, fallback: string): 
   return /^\d+$/.test(rawFirst) ? parts[1] ?? fallback : rawFirst;
 }
 
+function parseOsmFuelPrice(raw?: string): number | undefined {
+  if (!raw) return undefined;
+  const match = raw.replace(/,/g, '.').match(/(\d+(?:\.\d{1,3})?)/);
+  if (!match) return undefined;
+  const val = Number(match[1]);
+  if (!Number.isFinite(val) || val < 0.5 || val > 15) return undefined;
+  return Math.round(val * 100) / 100;
+}
+
 function mapNominatimToFuel(hits: NominatimHit[]): FuelStation[] {
   const now = Date.now();
   const stations: FuelStation[] = [];
@@ -399,11 +408,13 @@ function mapNominatimToFuel(hits: NominatimHit[]): FuelStation[] {
       brand: detectFuelBrand(cleanName, item.display_name),
       latitude: lat,
       longitude: lng,
-      dieselPriceCash: 3.79,
-      dieselPriceCredit: 3.86,
-      defPrice: 3.49,
+      dieselPriceCash: 0,
+      dieselPriceCredit: 0,
+      gasPriceCash: 0,
+      defPrice: 0,
+      priceSource: 'UNKNOWN',
       priceUpdatedAt: now,
-      truckerRating: 4.1,
+      truckerRating: 0,
       amenities: ['OVERNIGHT_PARKING'],
       parkingStatus: 'OPEN',
     });
@@ -590,17 +601,28 @@ export async function fetchLivePoisNear(center: LatLng): Promise<LivePoiBundle> 
         tags.maxheight ??
         tags['maxheight:legal'];
       const canopyHeightInches = parseHeightToInches(rawMaxHeight);
+      const osmDiesel = parseOsmFuelPrice(tags['fuel:diesel:price'] ?? tags['charge:diesel']);
+      const osmGas = parseOsmFuelPrice(
+        tags['fuel:octane_87:price'] ??
+          tags['fuel:gasoline:price'] ??
+          tags['fuel:e10:price'] ??
+          tags['fuel:regular:price'],
+      );
+      const osmDef = parseOsmFuelPrice(tags['fuel:adblue:price']);
+      const hasOsmPrice = osmDiesel !== undefined || osmGas !== undefined;
       fuelStations.push({
         id: `${idBase}-fuel`,
         name: stationName,
         brand: detectFuelBrand(stationName, tags.brand),
         latitude: lat,
         longitude: lng,
-        dieselPriceCash: 3.79,
-        dieselPriceCredit: 3.86,
-        defPrice: 3.49,
+        dieselPriceCash: osmDiesel ?? 0,
+        dieselPriceCredit: osmDiesel ?? 0,
+        gasPriceCash: osmGas ?? 0,
+        defPrice: osmDef ?? 0,
+        priceSource: hasOsmPrice ? 'OSM' : 'UNKNOWN',
         priceUpdatedAt: now,
-        truckerRating: hasTruck ? 4.4 : 4.0,
+        truckerRating: 0,
         amenities: hasTruck
           ? ['OVERNIGHT_PARKING', 'SHOWERS']
           : [],

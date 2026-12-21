@@ -80,7 +80,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
   const [stationName, setStationName] = useState('');
   const [stateCode, setStateCode] = useState('MA');
   const [gallons, setGallons] = useState('120');
-  const [pricePerGal, setPricePerGal] = useState('3.79');
+  const [pricePerGal, setPricePerGal] = useState('');
 
   const summary = useMemo(() => {
     const tripMiles = trips.reduce((s, t) => s + t.distanceMiles, 0);

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StatusBar, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, Modal, StatusBar, StyleSheet, Text, View } from 'react-native';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
 import DeliveryDetailScreen from './src/screens/DeliveryDetailScreen';
 import FleetSettingsScreen from './src/screens/FleetSettingsScreen';
@@ -45,18 +45,13 @@ export default function App() {
   } | null>(null);
 
   const [showSplash, setShowSplash] = useState(true);
-  const splashOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      Animated.timing(splashOpacity, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }).start(() => setShowSplash(false));
+      setShowSplash(false);
     }, 1500);
     return () => clearTimeout(timer);
-  }, [splashOpacity]);
+  }, []);
 
   const openModalScreen = (screen: Exclude<ActiveModalScreen, null>) => {
     const gate = SCREEN_FEATURE_GATES[screen];
@@ -112,11 +107,14 @@ export default function App() {
           if (target) setActiveScreen(target);
         }}
       />
-      {showSplash && (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.splash, { opacity: splashOpacity }]}
-        >
+      <Modal
+        visible={showSplash}
+        transparent={false}
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setShowSplash(false)}
+      >
+        <View style={styles.splash}>
           <View style={styles.splashCenter}>
             <Image
               source={require('./src/assets/community-logo.png')}
@@ -128,8 +126,8 @@ export default function App() {
             <Text style={styles.splashFrom}>from</Text>
             <Text style={styles.splashCompany}>KB Software</Text>
           </View>
-        </Animated.View>
-      )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -139,16 +137,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   splash: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flex: 1,
     backgroundColor: '#0F172A',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 56,
-    zIndex: 9999,
   },
   splashCenter: {
     flex: 1,

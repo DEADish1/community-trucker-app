@@ -1,12 +1,5 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import {
-  MOCK_DELIVERIES,
-  MOCK_FUEL_STATIONS,
-  MOCK_RESTAURANTS,
-  MOCK_ROUTE_DESTINATION,
-  MOCK_SERVICES,
-} from '../data/mockData';
 import { ThemeMode } from '../theme/theme';
 import {
   DeliveryLocation,
@@ -163,6 +156,7 @@ interface AppState {
     credit: number,
     def: number,
     parkingStatus: FuelStation['parkingStatus'],
+    gasCash?: number,
   ) => void;
   setFuelCanopyHeight: (stationId: string, heightInches: number) => void;
   confirmFuelCanopyHeight: (stationId: string) => void;
@@ -194,24 +188,22 @@ export const useAppStore = create<AppState>()(
       selectedItem: null,
       routeStops: [],
       destination: null,
-      recentDestinations: [
-        { label: 'Gary, IN', coordinate: MOCK_ROUTE_DESTINATION },
-      ],
+      recentDestinations: [],
       hosRemainingMinutes: 9 * 60 + 45, // 9h 45m drive time left
       breakDueMinutesRemaining: 7 * 60 + 30, // 7h 30m until mandatory 30m break
       dutyStatus: 'DRIVING',
-      fuelStations: MOCK_FUEL_STATIONS,
+      fuelStations: [],
       canopyOverrides: {},
       fuelCardOverrides: {},
       restaurants: [],
-      deliveries: MOCK_DELIVERIES,
-      services: MOCK_SERVICES,
+      deliveries: [],
+      services: [],
       serviceTierFilter: 'ALL',
       voiceAlertsEnabled: true,
       unitMode: 'US',
       offlineZones: [],
       credentials: {},
-      lastGpsLocation: { latitude: 41.542, longitude: -87.955 },
+      lastGpsLocation: { latitude: 39.8283, longitude: -98.5795 },
 
       toggleTheme: () =>
         set((state) => {
@@ -383,7 +375,7 @@ export const useAppStore = create<AppState>()(
         return { nextTargetLabel, routeCompleted };
       },
 
-      updateFuelPrices: (stationId, cash, credit, def, parkingStatus) =>
+      updateFuelPrices: (stationId, cash, credit, def, parkingStatus, gasCash) =>
         set((state) => ({
           fuelStations: state.fuelStations.map((f) =>
             f.id === stationId
@@ -391,8 +383,10 @@ export const useAppStore = create<AppState>()(
                   ...f,
                   dieselPriceCash: cash,
                   dieselPriceCredit: credit,
+                  ...(typeof gasCash === 'number' ? { gasPriceCash: gasCash } : {}),
                   defPrice: def,
                   parkingStatus,
+                  priceSource: 'DRIVER' as const,
                   priceUpdatedAt: Date.now(),
                 }
               : f,

@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { MOCK_SAFETY_SEGMENTS } from '../data/mockData';
 import {
   RoadSafetySegment,
   SafetyIssueTag,
@@ -34,7 +33,7 @@ function computeSafetyScore(safeVotes: number, unsafeVotes: number): number {
 }
 
 export const useSafetyStore = create<SafetyState>((set, get) => ({
-  segments: MOCK_SAFETY_SEGMENTS,
+  segments: {},
 
   submitSafetyVote: (segmentId, isSafe, tags = []) =>
     set((state) => {

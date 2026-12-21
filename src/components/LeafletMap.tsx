@@ -167,7 +167,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
   <div id="map"></div>
   <div id="horizon" class="horizon-fade"></div>
   <script>
-    var currentPos = [-87.955, 41.542];
+    var currentPos = [-98.5795, 39.8283];
     var currentHeading = 0;
     var followEnabled = false;
     var hasCenteredOnRealGps = false;

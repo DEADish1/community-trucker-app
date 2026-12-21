@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -2059,6 +2060,21 @@ export default function MapScreen({
                 SYNC: {isFirebaseConfigured() ? 'CLOUD READY' : 'LOCAL ONLY'}
                 {pendingSyncCount > 0 ? ` (${pendingSyncCount} QUEUED)` : ''}
               </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
+                <Image
+                  source={require('../assets/community-logo.png')}
+                  style={{ width: 42, height: 42 }}
+                  resizeMode="contain"
+                />
+                <View>
+                  <Text style={{ color: theme.text, fontSize: 13, fontWeight: '900' }}>
+                    Community Trucker
+                  </Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
+                    KB Software · v1.1.0
+                  </Text>
+                </View>
+              </View>
               <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 4 }]}>
                 RECENT DESTINATIONS
               </Text>

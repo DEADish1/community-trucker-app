@@ -302,8 +302,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
       zoomBiasRef.current = 0;
       if (hasCenteredGpsRef.current) return;
       const movedFromDefault =
-        Math.abs(props.currentLocation.latitude - 41.542) > 0.01 ||
-        Math.abs(props.currentLocation.longitude - -87.955) > 0.01;
+        Math.abs(props.currentLocation.latitude - 39.8283) > 0.01 ||
+        Math.abs(props.currentLocation.longitude - -98.5795) > 0.01;
       if (movedFromDefault && centerOverviewOnLocation(500)) {
         hasCenteredGpsRef.current = true;
       }
@@ -522,8 +522,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             }
             if (!hasCenteredGpsRef.current) {
               const movedFromDefault =
-                Math.abs(props.currentLocation.latitude - 41.542) > 0.01 ||
-                Math.abs(props.currentLocation.longitude - -87.955) > 0.01;
+                Math.abs(props.currentLocation.latitude - 39.8283) > 0.01 ||
+                Math.abs(props.currentLocation.longitude - -98.5795) > 0.01;
               if (movedFromDefault && centerOverviewOnLocation(350)) {
                 hasCenteredGpsRef.current = true;
               }

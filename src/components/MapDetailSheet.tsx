@@ -76,6 +76,7 @@ export default function MapDetailSheet({
   const [showPaywall, setShowPaywall] = useState(false);
   const lastGpsLocation = useAppStore((s) => s.lastGpsLocation);
   const [canopyInput, setCanopyInput] = useState('');
+  const [gasInput, setGasInput] = useState('');
   const [cashInput, setCashInput] = useState('');
   const [creditInput, setCreditInput] = useState('');
   const [defInput, setDefInput] = useState('');
@@ -120,26 +121,31 @@ export default function MapDetailSheet({
   };
 
   const openFuelEditor = (station: FuelStation) => {
-    setCashInput(station.dieselPriceCash.toFixed(2));
-    setCreditInput(station.dieselPriceCredit.toFixed(2));
-    setDefInput(station.defPrice.toFixed(2));
+    setGasInput(station.gasPriceCash && station.gasPriceCash > 0 ? station.gasPriceCash.toFixed(2) : '');
+    setCashInput(station.dieselPriceCash > 0 ? station.dieselPriceCash.toFixed(2) : '');
+    setCreditInput(station.dieselPriceCredit > 0 ? station.dieselPriceCredit.toFixed(2) : '');
+    setDefInput(station.defPrice > 0 ? station.defPrice.toFixed(2) : '');
     setParkingInput(station.parkingStatus);
     setEditingFuel(true);
   };
 
   const saveFuelEditor = (station: FuelStation) => {
-    const cash = parseFloat(cashInput);
-    const credit = parseFloat(creditInput);
-    const def = parseFloat(defInput);
-    if ([cash, credit, def].some((n) => Number.isNaN(n) || n <= 0)) return;
+    const gas = gasInput.trim() ? parseFloat(gasInput) : (station.gasPriceCash ?? 0);
+    const cash = cashInput.trim() ? parseFloat(cashInput) : station.dieselPriceCash;
+    const credit = creditInput.trim() ? parseFloat(creditInput) : station.dieselPriceCredit;
+    const def = defInput.trim() ? parseFloat(defInput) : station.defPrice;
+    if ([gas, cash, credit, def].some((n) => Number.isNaN(n) || n < 0)) return;
+    if (gas <= 0 && cash <= 0 && credit <= 0 && def <= 0) return;
 
-    updateFuelPrices(station.id, cash, credit, def, parkingInput);
+    updateFuelPrices(station.id, cash, credit, def, parkingInput, gas);
     const updated: FuelStation = {
       ...station,
+      gasPriceCash: gas,
       dieselPriceCash: cash,
       dieselPriceCredit: credit,
       defPrice: def,
       parkingStatus: parkingInput,
+      priceSource: 'DRIVER',
       priceUpdatedAt: Date.now(),
     };
     setSelectedItem({ kind: 'FUEL', item: updated });
@@ -307,25 +313,46 @@ export default function MapDetailSheet({
             </View>
 
             <View style={styles.priceRow}>
-              <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-                <Text style={[styles.priceLabel, { color: theme.textMuted }]}>DIESEL CASH</Text>
-                <Text style={[styles.priceVal, { color: theme.success }]}>
-                  ${selected.item.dieselPriceCash.toFixed(2)}
+              <View style={[styles.priceBox, { backgroundColor: '#450A0A', borderColor: '#EF4444' }]}>
+                <Text style={[styles.priceLabel, { color: '#FCA5A5' }]}>GAS</Text>
+                <Text style={[styles.priceVal, { color: '#EF4444' }]}>
+                  {selected.item.gasPriceCash && selected.item.gasPriceCash > 0
+                    ? `$${selected.item.gasPriceCash.toFixed(2)}`
+                    : '--'}
                 </Text>
               </View>
-              <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
-                <Text style={[styles.priceLabel, { color: theme.textMuted }]}>CREDIT</Text>
-                <Text style={[styles.priceVal, { color: theme.text }]}>
-                  ${selected.item.dieselPriceCredit.toFixed(2)}
+              <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#22C55E' }]}>
+                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DIESEL CASH</Text>
+                <Text style={[styles.priceVal, { color: '#22C55E' }]}>
+                  {selected.item.dieselPriceCash > 0
+                    ? `$${selected.item.dieselPriceCash.toFixed(2)}`
+                    : '--'}
+                </Text>
+              </View>
+              <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#16A34A' }]}>
+                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DSL CREDIT</Text>
+                <Text style={[styles.priceVal, { color: '#4ADE80' }]}>
+                  {selected.item.dieselPriceCredit > 0
+                    ? `$${selected.item.dieselPriceCredit.toFixed(2)}`
+                    : '--'}
                 </Text>
               </View>
               <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
                 <Text style={[styles.priceLabel, { color: theme.textMuted }]}>DEF</Text>
                 <Text style={[styles.priceVal, { color: theme.info }]}>
-                  ${selected.item.defPrice.toFixed(2)}
+                  {selected.item.defPrice > 0
+                    ? `$${selected.item.defPrice.toFixed(2)}`
+                    : '--'}
                 </Text>
               </View>
             </View>
+            <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 6 }}>
+              {selected.item.priceSource === 'OSM'
+                ? 'Live OpenStreetMap pump pricing'
+                : selected.item.priceSource === 'DRIVER'
+                  ? 'Driver-reported live pricing'
+                  : 'No live price reported yet — tap Update Prices below'}
+            </Text>
 
             <View style={styles.tagRow}>
               {selected.item.amenities.map((a) => (
@@ -475,20 +502,28 @@ export default function MapDetailSheet({
                 </Text>
                 <View style={styles.priceRow}>
                   <TextInput
+                    value={gasInput}
+                    onChangeText={setGasInput}
+                    keyboardType="decimal-pad"
+                    placeholder="Gas"
+                    placeholderTextColor="#FCA5A5"
+                    style={[styles.priceInput, { color: '#EF4444', borderColor: '#EF4444', backgroundColor: theme.surface }]}
+                  />
+                  <TextInput
                     value={cashInput}
                     onChangeText={setCashInput}
                     keyboardType="decimal-pad"
-                    placeholder="Cash"
-                    placeholderTextColor={theme.textMuted}
-                    style={[styles.priceInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+                    placeholder="Dsl Cash"
+                    placeholderTextColor="#86EFAC"
+                    style={[styles.priceInput, { color: '#22C55E', borderColor: '#22C55E', backgroundColor: theme.surface }]}
                   />
                   <TextInput
                     value={creditInput}
                     onChangeText={setCreditInput}
                     keyboardType="decimal-pad"
-                    placeholder="Credit"
-                    placeholderTextColor={theme.textMuted}
-                    style={[styles.priceInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
+                    placeholder="Dsl Cred"
+                    placeholderTextColor="#86EFAC"
+                    style={[styles.priceInput, { color: '#4ADE80', borderColor: '#16A34A', backgroundColor: theme.surface }]}
                   />
                   <TextInput
                     value={defInput}

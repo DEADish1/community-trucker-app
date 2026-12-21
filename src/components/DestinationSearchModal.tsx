@@ -960,8 +960,15 @@ export default function DestinationSearchModal({
                             {fuelSearchMode === 'NEAR_STOP'
                               ? `${detourMiles.toFixed(1)} mi from ${fuelAnchorStop?.label ?? 'stop'}`
                               : `+${detourMiles.toFixed(1)} mi off route`}{' '}
-                            · {originMiles.toFixed(1)} mi ahead · $
-                            {station.dieselPriceCash.toFixed(2)}
+                            · {originMiles.toFixed(1)} mi ahead ·{' '}
+                            <Text style={{ color: '#22C55E', fontWeight: '900' }}>
+                              DSL {station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'}
+                            </Text>
+                            {station.gasPriceCash && station.gasPriceCash > 0 ? (
+                              <Text style={{ color: '#EF4444', fontWeight: '900' }}>
+                                {' '}· GAS ${station.gasPriceCash.toFixed(2)}
+                              </Text>
+                            ) : null}
                             {rev.count > 0 ? ` · 👍 ${rev.recommendPct}% (${rev.count})` : ''}
                             {' · '}
                             {station.canopyHeightInches
