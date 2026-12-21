@@ -3,6 +3,8 @@ PODS:
     - ReactNativeDependencies
   - DoubleConversion (1.1.6):
     - ReactNativeDependencies
+  - EASClient (58.0.2):
+    - ExpoModulesCore
   - EXConstants (58.0.16):
     - ExpoModulesCore
   - EXJSONUtils (58.0.1)
@@ -173,6 +175,36 @@ PODS:
     - ExpoModulesJSI
   - ExpoSpeech (58.0.4):
     - ExpoModulesCore
+  - EXStructuredHeaders (58.0.1)
+  - EXUpdates (58.0.24):
+    - EASClient
+    - EXManifests
+    - ExpoModulesCore
+    - EXStructuredHeaders
+    - EXUpdatesInterface
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - ReachabilitySwift
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - EXUpdatesInterface (58.0.1):
     - ExpoModulesCore
   - fast_float (8.0.0):
@@ -225,6 +257,7 @@ PODS:
     - FBLazyVector (= 0.88.1)
     - RCTRequired (= 0.88.1)
     - React-Core (= 0.88.1)
+  - ReachabilitySwift (5.2.4)
   - React (0.88.1):
     - React-Core (= 0.88.1)
     - React-Core/DevSupport (= 0.88.1)
@@ -1990,6 +2023,7 @@ PODS:
 DEPENDENCIES:
   - boost (from `build/rndeps-facades/boost`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
+  - EASClient (from `../node_modules/expo-eas-client/ios`)
   - EXConstants (from `../node_modules/expo-constants/ios`)
   - EXJSONUtils (from `../node_modules/expo-json-utils/ios`)
   - EXManifests (from `../node_modules/expo-manifests/ios`)
@@ -2010,6 +2044,8 @@ DEPENDENCIES:
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
   - ExpoModulesWorklets (from `../node_modules/expo/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
   - ExpoSpeech (from `../node_modules/expo-speech/ios`)
+  - EXStructuredHeaders (from `../node_modules/expo-structured-headers/ios`)
+  - EXUpdates (from `../node_modules/expo-updates/ios`)
   - EXUpdatesInterface (from `../node_modules/expo-updates-interface/ios`)
   - fast_float (from `build/rndeps-facades/fast_float`)
   - FBLazyVector (from `build/rncore-facades/FBLazyVector`)
@@ -2100,11 +2136,17 @@ DEPENDENCIES:
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - Yoga (from `build/rncore-facades/Yoga`)
 
+SPEC REPOS:
+  trunk:
+    - ReachabilitySwift
+
 EXTERNAL SOURCES:
   boost:
     :path: build/rndeps-facades/boost
   DoubleConversion:
     :path: build/rndeps-facades/DoubleConversion
+  EASClient:
+    :path: "../node_modules/expo-eas-client/ios"
   EXConstants:
     :path: "../node_modules/expo-constants/ios"
   EXJSONUtils:
@@ -2145,6 +2187,10 @@ EXTERNAL SOURCES:
     :podspec: "../node_modules/expo/node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
   ExpoSpeech:
     :path: "../node_modules/expo-speech/ios"
+  EXStructuredHeaders:
+    :path: "../node_modules/expo-structured-headers/ios"
+  EXUpdates:
+    :path: "../node_modules/expo-updates/ios"
   EXUpdatesInterface:
     :path: "../node_modules/expo-updates-interface/ios"
   fast_float:
@@ -2326,6 +2372,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   boost: 2a9d6e1d9873337543f08d9dbc007b288f4e113b
   DoubleConversion: e85e4faac763226bfd1cc4c6a98d8355149b27a5
+  EASClient: 6fcbaa6430883fd0fbda39928cd994d4116bfd50
   EXConstants: ceb37cba5719d97c5262d7618cd47280a0033646
   EXJSONUtils: d59bf6b18639752631a81818559b2675a46f99e2
   EXManifests: 4c2c92154197231d68ac1229056a089175f590e3
@@ -2346,6 +2393,8 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: d0d31882f40bee81c09546fe1760602b2a058069
   ExpoModulesWorklets: 4d77d1108468466046d2f62ac4e23022e5dcb4e3
   ExpoSpeech: 4c6b3a010824ed138de1cb9c2e40e685a9616dc4
+  EXStructuredHeaders: d38b81fb2ff838c15bf28135deb247e76293d2b9
+  EXUpdates: ea7ff192524a308f0752e681822a8e1719c138f2
   EXUpdatesInterface: c917c2087e6a9c0bf4d701fc073f2279efc79fd9
   fast_float: 908e5ee35999f3d91af4b962ac951acac591866c
   FBLazyVector: 67f73ac20aa6866d00d4319696528211c75a37f8
@@ -2359,6 +2408,7 @@ SPEC CHECKSUMS:
   RCTSwiftUI: 15509267fa8f2c9add320d4f8bca1bf341e2744e
   RCTSwiftUIWrapper: 0c3a071b6d4677e8b102fb11a02ce1443ff1c760
   RCTTypeSafety: e83720d5a0fc095a2cbd0f431cf16762de30f85f
+  ReachabilitySwift: 32793e867593cfc1177f5d16491e3a197d2fccda
   React: 137135ec8ba49581ff298b915372f8d37cc9ad73
   React-bridging: 0e1c697882aa7ce4bb2ef414a8ea4e912345f1b1
   React-callinvoker: 849a495318bab76cb6b391bebaf0d66e40e916e1

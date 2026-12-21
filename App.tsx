@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
-import { AppUpdateInfo, checkForAppUpdate } from './src/services/updateService';
+import {
+  applyDownloadedUpdate,
+  AppUpdateResult,
+  checkAndDownloadAppUpdate,
+} from './src/services/updateService';
 import DeliveryDetailScreen from './src/screens/DeliveryDetailScreen';
 import FleetSettingsScreen from './src/screens/FleetSettingsScreen';
 import FuelStationFinderScreen from './src/screens/FuelStationFinderScreen';
@@ -46,16 +50,17 @@ export default function App() {
   } | null>(null);
 
   const [showSplash, setShowSplash] = useState(true);
-  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateResult | null>(null);
+  const [isRestartingUpdate, setIsRestartingUpdate] = useState(false);
 
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
       if (active) setShowSplash(false);
     }, 3000);
-    // Check once on cold launch (from closed state) for a newer published build
-    void checkForAppUpdate().then((info) => {
-      if (active && info.updateAvailable) {
+    // Check & download any new EAS Update bundle completely inside the app on cold launch
+    void checkAndDownloadAppUpdate().then((info) => {
+      if (active && info.status === 'READY') {
         setUpdateInfo(info);
       }
     });
@@ -119,25 +124,30 @@ export default function App() {
           if (target) setActiveScreen(target);
         }}
       />
-      {!showSplash && updateInfo && updateInfo.updateAvailable && (
+      {!showSplash && updateInfo && updateInfo.status === 'READY' && (
         <View style={styles.updateBanner}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.updateTitle}>
-              Update Available · v{updateInfo.latestVersion}
-            </Text>
+            <Text style={styles.updateTitle}>Update Ready</Text>
             <Text style={styles.updateSub}>
-              You have v{updateInfo.currentVersion}. Tap Update to get the latest build.
+              The latest update has been downloaded. Restart now to apply it.
             </Text>
           </View>
           <Pressable
+            disabled={isRestartingUpdate}
             onPress={() => {
-              void Linking.openURL(updateInfo.downloadUrl).catch(() => {});
+              setIsRestartingUpdate(true);
+              void applyDownloadedUpdate().then((ok) => {
+                if (!ok) setIsRestartingUpdate(false);
+              });
             }}
-            style={styles.updateBtn}
+            style={[styles.updateBtn, isRestartingUpdate && { opacity: 0.7 }]}
           >
-            <Text style={styles.updateBtnText}>Update</Text>
+            <Text style={styles.updateBtnText}>
+              {isRestartingUpdate ? 'Restarting…' : 'Restart'}
+            </Text>
           </Pressable>
           <Pressable
+            disabled={isRestartingUpdate}
             onPress={() => setUpdateInfo(null)}
             style={styles.updateDismiss}
           >

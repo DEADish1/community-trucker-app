@@ -1,18 +1,17 @@
+import * as Updates from 'expo-updates';
 import appConfig from '../../app.json';
 
 export const CURRENT_APP_VERSION: string = appConfig.expo.version ?? '1.1.0';
 
-const REMOTE_APP_JSON_URL =
-  'https://raw.githubusercontent.com/DEADish1/community-trucker-app/main/app.json';
-const GITHUB_RELEASES_PAGE_URL =
-  'https://github.com/DEADish1/community-trucker-app/releases';
+export type AppUpdateStatus = 'UP_TO_DATE' | 'READY' | 'UNAVAILABLE' | 'ERROR';
 
-export interface AppUpdateInfo {
+export interface AppUpdateResult {
   currentVersion: string;
-  latestVersion: string;
+  status: AppUpdateStatus;
   updateAvailable: boolean;
-  downloadUrl: string;
+  updateId?: string;
   checkedAt: number;
+  message?: string;
 }
 
 /**
@@ -38,45 +37,69 @@ export function isVersionNewer(latest: string, current: string): boolean {
 }
 
 /**
- * Checks GitHub (`main/app.json`) on cold launch for a newer app version.
- *
- * NOTE: For true silent over-the-air (OTA) JS bundle replacement on iOS/Android,
- * install `expo-updates` and configure EAS Update (`eas init` + `eas update`).
- * Native iOS binary updates still require TestFlight / App Store / Xcode.
+ * Checks Expo Updates (EAS Update) on cold launch and downloads any newer
+ * JavaScript/UI/asset bundle completely inside the app — no browser or GitHub redirect.
  */
-export async function checkForAppUpdate(): Promise<AppUpdateInfo> {
+export async function checkAndDownloadAppUpdate(): Promise<AppUpdateResult> {
   const checkedAt = Date.now();
-  const base: AppUpdateInfo = {
-    currentVersion: CURRENT_APP_VERSION,
-    latestVersion: CURRENT_APP_VERSION,
-    updateAvailable: false,
-    downloadUrl: GITHUB_RELEASES_PAGE_URL,
-    checkedAt,
-  };
+
+  if (!Updates.isEnabled) {
+    return {
+      currentVersion: CURRENT_APP_VERSION,
+      status: 'UNAVAILABLE',
+      updateAvailable: false,
+      checkedAt,
+    };
+  }
 
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${REMOTE_APP_JSON_URL}?t=${checkedAt}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    if (!res.ok) return base;
+    const check = await Updates.checkForUpdateAsync();
+    if (!check.isAvailable) {
+      return {
+        currentVersion: CURRENT_APP_VERSION,
+        status: 'UP_TO_DATE',
+        updateAvailable: false,
+        checkedAt,
+      };
+    }
 
-    const data = (await res.json()) as { expo?: { version?: string } };
-    const latestVersion = data?.expo?.version?.trim();
-    if (!latestVersion) return base;
+    const fetched = await Updates.fetchUpdateAsync();
+    if (fetched.isNew) {
+      return {
+        currentVersion: CURRENT_APP_VERSION,
+        status: 'READY',
+        updateAvailable: true,
+        updateId: fetched.manifest?.id,
+        checkedAt,
+      };
+    }
 
     return {
       currentVersion: CURRENT_APP_VERSION,
-      latestVersion,
-      updateAvailable: isVersionNewer(latestVersion, CURRENT_APP_VERSION),
-      downloadUrl: GITHUB_RELEASES_PAGE_URL,
+      status: 'UP_TO_DATE',
+      updateAvailable: false,
       checkedAt,
     };
+  } catch (err) {
+    return {
+      currentVersion: CURRENT_APP_VERSION,
+      status: 'ERROR',
+      updateAvailable: false,
+      checkedAt,
+      message: err instanceof Error ? err.message : 'Unable to check for updates.',
+    };
+  }
+}
+
+/**
+ * Reloads the app directly into the already-downloaded in-app update bundle.
+ */
+export async function applyDownloadedUpdate(): Promise<boolean> {
+  if (!Updates.isEnabled) return false;
+  try {
+    await Updates.reloadAsync();
+    return true;
   } catch {
-    return base;
+    return false;
   }
 }
