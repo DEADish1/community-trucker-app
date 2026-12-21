@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { MODAL_TOP_PADDING } from '../components/modalLayout';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
+import { computeBearingDegrees, haversineMiles } from '../services/routingService';
 import { useAppStore } from '../store/useAppStore';
 import {
   isServiceInFleetNetwork,
@@ -45,10 +46,27 @@ function getTierColor(tier: ServiceTier): string {
   }
 }
 
+function getCompassDirection(bearingDeg: number): string {
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const idx = Math.round(((bearingDeg % 360) + 360) % 360 / 45) % 8;
+  return dirs[idx];
+}
+
+function formatServiceNotes(svc: TruckService): string {
+  if (
+    !svc.notes ||
+    svc.notes === 'Mapped public rest area / truck parking from OpenStreetMap.'
+  ) {
+    return 'No street address or amenities listed on OpenStreetMap yet.';
+  }
+  return svc.notes;
+}
+
 export default function ServicesScreen({ onClose }: ServicesScreenProps) {
   const themeMode = useAppStore((s) => s.themeMode);
   const theme = getTheme(themeMode);
   const services = useAppStore((s) => s.services);
+  const lastGpsLocation = useAppStore((s) => s.lastGpsLocation);
   const tierFilter = useAppStore((s) => s.serviceTierFilter);
   const setTierFilter = useAppStore((s) => s.setServiceTierFilter);
   const routeStops = useAppStore((s) => s.routeStops);
@@ -65,26 +83,37 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
 
   const visibleServices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const filtered = services.filter((s) => {
-      if (s.tier === 'FLEET' && !canFleet) return false;
-      if (s.tier === 'PAID' && !canPaid) return false;
-      if (tierFilter !== 'ALL' && s.tier !== tierFilter) return false;
-      if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q) ||
-        s.notes.toLowerCase().includes(q) ||
-        s.priceLabel.toLowerCase().includes(q) ||
-        (s.fleetNetworks?.some((n) => n.toLowerCase().includes(q)) ?? false)
-      );
+    const filtered = services
+      .filter((s) => {
+        if (s.tier === 'FLEET' && !canFleet) return false;
+        if (s.tier === 'PAID' && !canPaid) return false;
+        if (tierFilter !== 'ALL' && s.tier !== tierFilter) return false;
+        if (!q) return true;
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q) ||
+          s.notes.toLowerCase().includes(q) ||
+          s.priceLabel.toLowerCase().includes(q) ||
+          (s.fleetNetworks?.some((n) => n.toLowerCase().includes(q)) ?? false)
+        );
+      })
+      .map((svc) => {
+        const coord = { latitude: svc.latitude, longitude: svc.longitude };
+        const distanceMiles = haversineMiles(lastGpsLocation, coord);
+        const direction = getCompassDirection(
+          computeBearingDegrees(lastGpsLocation, coord),
+        );
+        return { svc, distanceMiles, direction };
+      });
+    return filtered.sort((a, b) => {
+      if (fleetSettings.fleetEnabled) {
+        const aMatch = isServiceInFleetNetwork(a.svc, fleetSettings) ? 1 : 0;
+        const bMatch = isServiceInFleetNetwork(b.svc, fleetSettings) ? 1 : 0;
+        if (aMatch !== bMatch) return bMatch - aMatch;
+      }
+      return a.distanceMiles - b.distanceMiles;
     });
-    if (!fleetSettings.fleetEnabled) return filtered;
-    return [...filtered].sort((a, b) => {
-      const aMatch = isServiceInFleetNetwork(a, fleetSettings) ? 1 : 0;
-      const bMatch = isServiceInFleetNetwork(b, fleetSettings) ? 1 : 0;
-      return bMatch - aMatch;
-    });
-  }, [services, tierFilter, searchQuery, fleetSettings, canFleet, canPaid]);
+  }, [services, tierFilter, searchQuery, fleetSettings, canFleet, canPaid, lastGpsLocation]);
 
   const handleAddStop = (svc: TruckService) => {
     if (!canMultiStop) {
@@ -187,10 +216,29 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          {visibleServices.map((svc) => {
+          {visibleServices.length === 0 && (
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                No truck services found nearby
+              </Text>
+              <Text style={[styles.notes, { color: theme.textMuted }]}>
+                Try switching filter tabs or panning the map to load more OpenStreetMap locations.
+              </Text>
+            </View>
+          )}
+          {visibleServices.map(({ svc, distanceMiles, direction }) => {
             const added = routeStops.some((s) => s.id === svc.id);
             const tierColor = getTierColor(svc.tier);
             const matchesFleetCard = isServiceInFleetNetwork(svc, fleetSettings);
+            const distLabel =
+              distanceMiles < 0.1
+                ? 'Here'
+                : `${distanceMiles.toFixed(1)} mi ${direction}`;
             return (
               <View
                 key={svc.id}
@@ -217,8 +265,36 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                   </View>
                 </View>
 
+                <View style={styles.metaRow}>
+                  <View
+                    style={[
+                      styles.metaPill,
+                      { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
+                    ]}
+                  >
+                    <Text style={[styles.metaPillText, { color: theme.text }]}>
+                      📍 {distLabel}
+                    </Text>
+                  </View>
+                  {svc.open24_7 && (
+                    <View
+                      style={[
+                        styles.metaPill,
+                        { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
+                      ]}
+                    >
+                      <Text style={[styles.metaPillText, { color: theme.success }]}>
+                        24/7
+                      </Text>
+                    </View>
+                  )}
+                  <Text style={[styles.coordsText, { color: theme.textMuted }]}>
+                    {svc.latitude.toFixed(4)}, {svc.longitude.toFixed(4)}
+                  </Text>
+                </View>
+
                 <Text style={[styles.notes, { color: theme.textMuted }]}>
-                  {svc.notes}
+                  {formatServiceNotes(svc)}
                 </Text>
 
                 {svc.fleetNetworks && svc.fleetNetworks.length > 0 && (
@@ -310,6 +386,28 @@ const styles = StyleSheet.create({
   priceBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   priceBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   notes: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  metaPill: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  metaPillText: { fontSize: 12, fontWeight: '800' },
+  coordsText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  emptyCard: {
+    borderRadius: 16,
+    borderWidth: 1.5,
+    padding: 18,
+    gap: 6,
+    alignItems: 'center',
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '800' },
   networks: { fontSize: 12, fontWeight: '800' },
   addBtn: {
     minHeight: 46,

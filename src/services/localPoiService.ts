@@ -658,18 +658,64 @@ export async function fetchLivePoisNear(center: LatLng): Promise<LivePoiBundle> 
       tags.highway === 'services' ||
       (tags.amenity === 'parking' && (tags.hgv === 'yes' || tags.hgv === 'designated'))
     ) {
+      const roadOrArea =
+        tags.ref ||
+        tags['addr:street'] ||
+        tags['addr:city'] ||
+        tags.operator ||
+        '';
+      const baseLabel =
+        tags.highway === 'services'
+          ? 'Service Plaza'
+          : tags.highway === 'rest_area'
+            ? 'Rest Area'
+            : 'Truck Parking';
+      const resolvedName =
+        name || (roadOrArea ? `${baseLabel} · ${roadOrArea}` : baseLabel);
+
+      const addrParts = [
+        [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '),
+        tags['addr:city'],
+        tags['addr:state'],
+      ].filter(Boolean);
+      const detailParts: string[] = [];
+      if (addrParts.length > 0) detailParts.push(addrParts.join(', '));
+      else if (tags.ref) detailParts.push(`Route ${tags.ref}`);
+      if (tags.operator) detailParts.push(`Operator: ${tags.operator}`);
+      if (tags['capacity:hgv']) detailParts.push(`${tags['capacity:hgv']} truck spots`);
+      else if (tags.capacity) detailParts.push(`${tags.capacity} spaces`);
+      if (tags.toilets === 'yes') detailParts.push('Restrooms');
+      if (tags.shower === 'yes') detailParts.push('Showers');
+      if (tags.fee === 'yes') detailParts.push('Paid fee');
+      if (tags.surface) detailParts.push(`Surface: ${tags.surface.replace(/_/g, ' ')}`);
+      if (tags.opening_hours) detailParts.push(`Hours: ${tags.opening_hours}`);
+      if (tags.description) detailParts.push(tags.description);
+
+      const isFree = tags.fee !== 'yes';
       services.push({
         id: `${idBase}-svc`,
-        name: name || (tags.highway === 'rest_area' ? 'Public Rest Area' : 'Truck Parking Area'),
+        name: resolvedName,
         tier: 'FREE_BASIC',
         category: 'PARKING',
         latitude: lat,
         longitude: lng,
-        priceLabel: 'Free',
-        open24_7: true,
-        notes: 'Mapped public rest area / truck parking from OpenStreetMap.',
+        priceLabel: isFree ? 'Free' : 'Fee',
+        open24_7: !tags.opening_hours || tags.opening_hours === '24/7',
+        notes:
+          detailParts.length > 0
+            ? detailParts.join(' · ')
+            : 'No street address or amenities listed on OpenStreetMap.',
       });
     } else if (tags.shop === 'truck_repair') {
+      const repairAddr = [
+        [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '),
+        tags['addr:city'],
+        tags['addr:state'],
+      ].filter(Boolean);
+      const repairDetails: string[] = [];
+      if (repairAddr.length > 0) repairDetails.push(repairAddr.join(', '));
+      if (tags.phone) repairDetails.push(`Phone: ${tags.phone}`);
+      if (tags.opening_hours) repairDetails.push(`Hours: ${tags.opening_hours}`);
       services.push({
         id: `${idBase}-rep`,
         name: name || 'Commercial Truck Repair',
@@ -679,7 +725,10 @@ export async function fetchLivePoisNear(center: LatLng): Promise<LivePoiBundle> 
         longitude: lng,
         priceLabel: 'Service Bay',
         open24_7: tags.opening_hours === '24/7',
-        notes: tags.phone ? `Phone: ${tags.phone}` : 'Truck repair shop mapped in OpenStreetMap.',
+        notes:
+          repairDetails.length > 0
+            ? repairDetails.join(' · ')
+            : 'No address or phone listed on OpenStreetMap.',
       });
     } else if (
       (tags.amenity === 'restaurant' || tags.amenity === 'fast_food') &&
