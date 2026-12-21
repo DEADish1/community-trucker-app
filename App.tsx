@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
+import { AppUpdateInfo, checkForAppUpdate } from './src/services/updateService';
 import DeliveryDetailScreen from './src/screens/DeliveryDetailScreen';
 import FleetSettingsScreen from './src/screens/FleetSettingsScreen';
 import FuelStationFinderScreen from './src/screens/FuelStationFinderScreen';
@@ -45,12 +46,23 @@ export default function App() {
   } | null>(null);
 
   const [showSplash, setShowSplash] = useState(true);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
 
   useEffect(() => {
+    let active = true;
     const timer = setTimeout(() => {
-      setShowSplash(false);
+      if (active) setShowSplash(false);
     }, 3000);
-    return () => clearTimeout(timer);
+    // Check once on cold launch (from closed state) for a newer published build
+    void checkForAppUpdate().then((info) => {
+      if (active && info.updateAvailable) {
+        setUpdateInfo(info);
+      }
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   const openModalScreen = (screen: Exclude<ActiveModalScreen, null>) => {
@@ -107,6 +119,32 @@ export default function App() {
           if (target) setActiveScreen(target);
         }}
       />
+      {!showSplash && updateInfo && updateInfo.updateAvailable && (
+        <View style={styles.updateBanner}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.updateTitle}>
+              Update Available · v{updateInfo.latestVersion}
+            </Text>
+            <Text style={styles.updateSub}>
+              You have v{updateInfo.currentVersion}. Tap Update to get the latest build.
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              void Linking.openURL(updateInfo.downloadUrl).catch(() => {});
+            }}
+            style={styles.updateBtn}
+          >
+            <Text style={styles.updateBtnText}>Update</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setUpdateInfo(null)}
+            style={styles.updateDismiss}
+          >
+            <Text style={styles.updateDismissText}>Later</Text>
+          </Pressable>
+        </View>
+      )}
       <Modal
         visible={showSplash}
         transparent={false}
@@ -168,5 +206,50 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
     letterSpacing: 1.2,
+  },
+  updateBanner: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 28,
+    backgroundColor: '#0F172A',
+    borderColor: '#38BDF8',
+    borderWidth: 1.5,
+    borderRadius: 14,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    zIndex: 900,
+  },
+  updateTitle: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  updateSub: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  updateBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+  },
+  updateBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  updateDismiss: {
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+  },
+  updateDismissText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
