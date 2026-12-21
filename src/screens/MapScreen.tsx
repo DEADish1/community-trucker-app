@@ -1973,19 +1973,6 @@ export default function MapScreen({
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setOpenPlanMode(false);
-                setShowDestinationModal(true);
-              }}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.info }]}>
-                🔍 Search Destination / Diesel...
-              </Text>
-            </Pressable>
-
             {destination && (
               <Pressable
                 onPress={() => {
