@@ -113,14 +113,19 @@ interface AuthState {
     newPassword: string;
   }) => AuthActionResult;
   signInFleetTruck: (input: {
-    fleetCode: string;
+    fleetCode?: string;
     truckNumber: string;
-    pin: string;
+    pin?: string;
+    userId?: string;
     companyName?: string;
   }) => AuthActionResult;
   switchFleetTruckNumber: (truckNumber: string) => AuthActionResult;
   signOut: () => void;
 }
+
+// Temporary testing fleet so testers can sign in with just User ID + Truck #.
+// Switch back to required company-specific Fleet Code + PIN after testing.
+export const TEST_FLEET_CODE = 'TEST-FLEET';
 
 const SEED_FLEET: RegisteredFleetAccount = {
   fleetCode: 'ACME-FLEET',
@@ -345,29 +350,38 @@ export const useAuthStore = create<AuthState>()(
         return { ok: true };
       },
 
-      signInFleetTruck: ({ fleetCode, truckNumber, pin, companyName }) => {
-        const cleanCode = normalizeFleetCode(fleetCode);
+      signInFleetTruck: ({ fleetCode, truckNumber, pin, userId, companyName }) => {
+        const cleanUserId = (userId ?? '').trim();
+        const rawCode = (fleetCode ?? '').trim();
+        // During testing, allow signing in with User ID + Truck # into TEST-FLEET without a company code/PIN
+        const usingTestFleet = !rawCode && Boolean(cleanUserId);
+        const cleanCode = usingTestFleet
+          ? TEST_FLEET_CODE
+          : normalizeFleetCode(rawCode);
         const cleanTruck = normalizeTruckNumber(truckNumber);
-        const cleanPin = pin.trim();
-        if (cleanCode.length < 2) {
-          return { ok: false, error: 'Enter your Fleet Account Code (e.g. ACME-FLEET).' };
+        const cleanPin = (pin ?? '').trim();
+
+        if (!usingTestFleet && cleanCode.length < 2) {
+          return { ok: false, error: 'Enter a User ID (for testing) or your Fleet Account Code.' };
         }
         if (cleanTruck.length < 1) {
           return { ok: false, error: 'Enter the Truck Number for this rig (e.g. T-408).' };
         }
-        if (cleanPin.length < 4) {
+        if (!usingTestFleet && cleanPin.length < 4) {
           return { ok: false, error: 'Fleet PIN must be at least 4 characters.' };
         }
 
         const existingFleet = get().registeredFleets[cleanCode];
-        if (existingFleet && existingFleet.pin !== cleanPin) {
+        if (!usingTestFleet && existingFleet && existingFleet.pin !== cleanPin) {
           return { ok: false, error: `Incorrect Fleet PIN for ${cleanCode}.` };
         }
 
         const fleetRecord: RegisteredFleetAccount = existingFleet ?? {
           fleetCode: cleanCode,
-          companyName: companyName?.trim() || cleanCode,
-          pin: cleanPin,
+          companyName: usingTestFleet
+            ? 'Testing Fleet'
+            : companyName?.trim() || cleanCode,
+          pin: usingTestFleet ? 'TEST' : cleanPin,
           createdAt: Date.now(),
         };
 
@@ -385,7 +399,7 @@ export const useAuthStore = create<AuthState>()(
           fleetEnabled: true,
           companyName: fleetRecord.companyName,
           unitNumber: cleanTruck,
-          driverId: `Truck ${cleanTruck}`,
+          driverId: cleanUserId || `Truck ${cleanTruck}`,
         });
         useSubscriptionStore.getState().setPlanTier('FLEET_PRO');
 

@@ -49,6 +49,7 @@ export default function AccountAuthModal({
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
 
+  const [fleetUserIdInput, setFleetUserIdInput] = useState('');
   const [fleetCodeInput, setFleetCodeInput] = useState('');
   const [truckNumberInput, setTruckNumberInput] = useState('');
   const [companyNameInput, setCompanyNameInput] = useState('');
@@ -94,8 +95,10 @@ export default function AccountAuthModal({
   };
 
   const handleFleetSubmit = () => {
+    Keyboard.dismiss();
     setErrorText(null);
     const res = signInFleetTruck({
+      userId: fleetUserIdInput,
       fleetCode: fleetCodeInput,
       truckNumber: truckNumberInput,
       pin: fleetPinInput,
@@ -488,21 +491,22 @@ export default function AccountAuthModal({
                   ]}
                 >
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    Fleet Truck Sign-In (No User Account Needed)
+                    Fleet / Testing Sign-In (User ID + Truck #)
                   </Text>
                   <Text style={{ color: '#A5B4FC', fontSize: 12, fontWeight: '700' }}>
-                    Enter your company Fleet Code, this rig’s Truck Number, and Fleet PIN to access Fleet Settings, dispatches, and Fleet Pro tools immediately.
+                    Testing Mode: enter your User ID and Truck # to join the test fleet (leave Fleet Code &amp; PIN blank). Company-specific codes will replace this after testing.
                   </Text>
 
                   <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
-                    Fleet Account Code
+                    User ID (For Testing)
                   </Text>
                   <TextInput
-                    value={fleetCodeInput}
-                    onChangeText={setFleetCodeInput}
-                    placeholder="Existing or new code (demo: ACME-FLEET)"
+                    value={fleetUserIdInput}
+                    onChangeText={setFleetUserIdInput}
+                    placeholder="e.g. driver101 or your name"
                     placeholderTextColor={theme.textMuted}
-                    autoCapitalize="characters"
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     style={[
                       styles.input,
                       { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border },
@@ -525,7 +529,22 @@ export default function AccountAuthModal({
                   />
 
                   <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
-                    Company Name (Only needed for a new Fleet Code)
+                    Fleet Account Code (Optional during testing)
+                  </Text>
+                  <TextInput
+                    value={fleetCodeInput}
+                    onChangeText={setFleetCodeInput}
+                    placeholder="Leave blank for TEST-FLEET (or enter company code)"
+                    placeholderTextColor={theme.textMuted}
+                    autoCapitalize="characters"
+                    style={[
+                      styles.input,
+                      { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border },
+                    ]}
+                  />
+
+                  <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
+                    Company Name (Optional)
                   </Text>
                   <TextInput
                     value={companyNameInput}
@@ -539,7 +558,7 @@ export default function AccountAuthModal({
                   />
 
                   <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
-                    Fleet PIN
+                    Fleet PIN (Optional during testing)
                   </Text>
                   <TextInput
                     value={fleetPinInput}
