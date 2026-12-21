@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Expo / JS
+.expo/
+.expo-shared/
+.test-dist/
+dist/
+web-build/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# macOS
+.DS_Store
+
+# iOS build artifacts & Pods
+ios/Pods/
+ios/build/
+ios/build-*/
+ios/DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.dSYM/
+*.ipa
+*.app
+
+# Android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/local.properties
+*.apk
+*.aab
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

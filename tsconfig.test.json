@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "ignoreDeprecations": "6.0",
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".test-dist",
+    "rootDir": "src"
+  },
+  "include": [
+    "src/types/**/*.ts",
+    "src/data/**/*.ts",
+    "src/theme/**/*.ts",
+    "src/store/**/*.ts",
+    "src/services/configService.ts",
+    "src/services/routingService.ts",
+    "src/services/roadSignService.ts",
+    "src/services/localPoiService.ts",
+    "src/services/offlineZoneService.ts",
+    "src/services/firebaseService.ts",
+    "src/services/unitService.ts",
+    "src/__tests__/**/*.ts"
+  ]
+}
