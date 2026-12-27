@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -8,6 +8,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  fetchRegionalFuelBenchmarkWithStatus,
+  formatFuelPrice,
+  RegionalFuelBenchmark,
+} from '../services/fuelPriceService';
 import {
   persistFuelPriceUpdate,
   uploadDeliveryPhoto,
@@ -75,6 +80,32 @@ export default function MapDetailSheet({
   const [editingDock, setEditingDock] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const lastGpsLocation = useAppStore((s) => s.lastGpsLocation);
+  const [eiaBenchmark, setEiaBenchmark] = useState<RegionalFuelBenchmark | null>(null);
+  const [eiaError, setEiaError] = useState<string | null>(null);
+  const [eiaLoading, setEiaLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selected || selected.kind !== 'FUEL') return;
+    let active = true;
+    setEiaLoading(true);
+    setEiaError(null);
+    void fetchRegionalFuelBenchmarkWithStatus({
+      latitude: selected.item.latitude,
+      longitude: selected.item.longitude,
+    }).then(({ benchmark, error }) => {
+      if (!active) return;
+      setEiaLoading(false);
+      if (benchmark) {
+        setEiaBenchmark(benchmark);
+        setEiaError(null);
+      } else {
+        setEiaError(error ?? 'Regional avg unavailable');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [selected?.kind, selected?.item.id]);
   const [canopyInput, setCanopyInput] = useState('');
   const [gasInput, setGasInput] = useState('');
   const [cashInput, setCashInput] = useState('');
@@ -287,7 +318,10 @@ export default function MapDetailSheet({
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
                 <Text style={[styles.eyebrow, { color: theme.info }]}>
-                  {selected.item.brand.toUpperCase()} · ★ {selected.item.truckerRating.toFixed(1)}
+                  {selected.item.brand.toUpperCase()} ·{' '}
+                  {selected.item.truckerRating > 0
+                    ? `★ ${selected.item.truckerRating.toFixed(1)}`
+                    : 'No ratings yet'}
                 </Text>
                 <Text style={[styles.title, { color: theme.text }]}>
                   {selected.item.name}
@@ -346,13 +380,42 @@ export default function MapDetailSheet({
                 </Text>
               </View>
             </View>
-            <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 6 }}>
+            <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 4 }}>
               {selected.item.priceSource === 'OSM'
                 ? 'Live OpenStreetMap pump pricing'
                 : selected.item.priceSource === 'DRIVER'
                   ? 'Driver-reported live pricing'
-                  : 'No live price reported yet — tap Update Prices below'}
+                  : 'No live station price reported yet — tap Update Prices below'}
             </Text>
+            {eiaBenchmark ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: theme.surfaceElevated,
+                  borderColor: theme.border,
+                  borderWidth: 1,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  marginBottom: 8,
+                }}
+              >
+                <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', flex: 1 }}>
+                  🇺🇸 {eiaBenchmark.regionLabel} Avg (EIA wk {eiaBenchmark.period || 'latest'})
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: '900' }}>
+                  <Text style={{ color: '#EF4444' }}>GAS {formatFuelPrice(eiaBenchmark.gasAvg)}</Text>
+                  <Text style={{ color: theme.textMuted }}> · </Text>
+                  <Text style={{ color: '#22C55E' }}>DSL {formatFuelPrice(eiaBenchmark.dieselAvg)}</Text>
+                </Text>
+              </View>
+            ) : (eiaLoading || eiaError) ? (
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>
+                {eiaLoading ? 'Loading regional EIA fuel average…' : `Regional EIA avg unavailable (${eiaError})`}
+              </Text>
+            ) : null}
 
             <View style={styles.tagRow}>
               {selected.item.amenities.map((a) => (
@@ -583,7 +646,7 @@ export default function MapDetailSheet({
                 style={[styles.updateLinkBtn, { borderColor: theme.border }]}
               >
                 <Text style={[styles.updateLinkText, { color: theme.info }]}>
-                  Update Diesel / DEF Price & Parking Status
+                  Update Gas / Diesel / DEF Price & Parking
                 </Text>
               </Pressable>
             )}

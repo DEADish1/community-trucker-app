@@ -22,6 +22,7 @@
     "src/services/localPoiService.ts",
     "src/services/offlineZoneService.ts",
     "src/services/firebaseService.ts",
+    "src/services/fuelPriceService.ts",
     "src/services/unitService.ts",
     "src/__tests__/**/*.ts"
   ]

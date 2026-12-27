@@ -655,7 +655,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           el.style.border = '2px solid #FFFFFF';
         } else {
           el.className = 'waze-pin';
-          el.textContent = '⛽ $' + Number(f.dieselPriceCash).toFixed(2);
+          el.textContent = Number(f.dieselPriceCash) > 0 ? ('⛽ $' + Number(f.dieselPriceCash).toFixed(2)) : '⛽ --';
         }
         el.style.background = f.parkingStatus === 'OPEN' ? '#15803D' : (f.parkingStatus === 'FILLING_UP' ? '#D97706' : '#DC2626');
         addElMarker(f.longitude, f.latitude, el, function() { post({ type: 'SELECT_FUEL', id: f.id }); });

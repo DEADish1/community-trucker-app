@@ -28,6 +28,11 @@ import {
 } from '../services/mapDeclutterService';
 import { parseNwsAlerts } from '../services/weatherAlertService';
 import {
+  formatFuelPrice,
+  getEiaRegionForCoordinate,
+  parseEiaFuelResponse,
+} from '../services/fuelPriceService';
+import {
   computeZoneFromLine,
   getOfflineCorridorData,
 } from '../services/offlineZoneService';
@@ -1739,4 +1744,36 @@ test('selectBestRoadFromElements matches geometry + heading and infers fallback 
   assert.equal(inferSpeedLimitFromHighway('tertiary'), 35);
   assert.equal(inferSpeedLimitFromHighway('residential'), 25);
   assert.equal(inferSpeedLimitFromHighway('service'), 15);
+});
+
+test('fuelPriceService maps U.S. PADD regions, formats prices, and parses EIA responses', () => {
+  assert.equal(formatFuelPrice(3.599), '$3.60');
+  assert.equal(formatFuelPrice(0), '--');
+  assert.equal(formatFuelPrice(null), '--');
+
+  assert.equal(getEiaRegionForCoordinate({ latitude: 42.9, longitude: -72.3 }).code, 'R1X');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 40.7, longitude: -74.0 }).code, 'R1Y');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 33.7, longitude: -84.4 }).code, 'R1Z');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 41.8, longitude: -87.6 }).code, 'R20');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 29.7, longitude: -95.4 }).code, 'R30');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 39.7, longitude: -104.9 }).code, 'R40');
+  assert.equal(getEiaRegionForCoordinate({ latitude: 34.0, longitude: -118.2 }).code, 'R50');
+
+  const parsed = parseEiaFuelResponse(
+    {
+      response: {
+        data: [
+          { period: '2026-12-21', product: 'EPMR', value: '3.095' },
+          { period: '2026-12-21', product: 'EPD2D', value: '3.782' },
+        ],
+      },
+    },
+    { code: 'R1X', label: 'New England' },
+    123456,
+  );
+  assert.ok(parsed);
+  assert.equal(parsed.gasAvg, 3.095);
+  assert.equal(parsed.dieselAvg, 3.782);
+  assert.equal(parsed.period, '2026-12-21');
+  assert.equal(parsed.source, 'EIA');
 });
