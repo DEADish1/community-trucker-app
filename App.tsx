@@ -178,6 +178,11 @@ export default function App() {
           onRequestClose={() => setShowSplash(false)}
         >
           <View style={styles.splash}>
+            <Image
+              source={require('./src/assets/splash-bg-highway.jpg')}
+              style={styles.splashBg}
+              resizeMode="cover"
+            />
             <View style={styles.splashCenter}>
               <Image
                 source={require('./src/assets/community-logo.png')}
@@ -186,6 +191,7 @@ export default function App() {
               />
             </View>
             <View style={styles.splashFooter}>
+              <View style={styles.splashAccentBar} />
               <Text style={styles.splashFrom}>from</Text>
               <Text style={styles.splashCompany}>KB Software Productions</Text>
             </View>
@@ -202,33 +208,51 @@ const styles = StyleSheet.create({
   },
   splash: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#1A1A16',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 56,
   },
+  splashBg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
   splashCenter: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: '14%',
   },
   splashLogo: {
-    width: 260,
-    height: 260,
+    width: 340,
+    height: 340,
+    maxWidth: '88%',
+  },
+  splashAccentBar: {
+    width: 58,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#FE6C16',
+    marginBottom: 10,
   },
   splashFooter: {
     alignItems: 'center',
     gap: 2,
   },
   splashFrom: {
-    color: '#94A3B8',
+    color: '#FE6C16',
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 1,
+    fontWeight: '700',
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
   },
   splashCompany: {
-    color: '#F8FAFC',
+    color: '#F8F1E3',
     fontSize: 18,
     fontWeight: '900',
     letterSpacing: 1.2,
