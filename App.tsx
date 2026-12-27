@@ -1,6 +1,6 @@
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
 import {
   applyDownloadedUpdate,
@@ -54,6 +54,8 @@ export default function App() {
   } | null>(null);
 
   const [showSplash, setShowSplash] = useState(true);
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const splashLogoSize = Math.round(Math.min(winWidth * 0.88, winHeight * 0.44, 560));
   const [updateInfo, setUpdateInfo] = useState<AppUpdateResult | null>(null);
   const [isRestartingUpdate, setIsRestartingUpdate] = useState(false);
 
@@ -183,10 +185,10 @@ export default function App() {
               style={styles.splashBg}
               resizeMode="cover"
             />
-            <View style={styles.splashCenter}>
+            <View style={[styles.splashCenter, { paddingTop: Math.max(24, Math.round(winHeight * 0.06)) }]}>
               <Image
                 source={require('./src/assets/community-logo.png')}
-                style={styles.splashLogo}
+                style={{ width: splashLogoSize, height: splashLogoSize }}
                 resizeMode="contain"
               />
             </View>
@@ -219,22 +221,15 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    width: '100%',
-    height: '100%',
   },
   splashCenter: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: '14%',
-  },
-  splashLogo: {
-    width: 340,
-    height: 340,
-    maxWidth: '88%',
+    zIndex: 2,
   },
   splashAccentBar: {
-    width: 58,
+    width: 64,
     height: 3,
     borderRadius: 2,
     backgroundColor: '#FE6C16',
@@ -242,7 +237,8 @@ const styles = StyleSheet.create({
   },
   splashFooter: {
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
+    zIndex: 2,
   },
   splashFrom: {
     color: '#FE6C16',
