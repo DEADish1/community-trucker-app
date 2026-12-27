@@ -11,7 +11,8 @@ import {
 
 const BG_NATURAL_W = 756;
 const BG_NATURAL_H = 1344;
-const TRUCK_ASPECT = 560 / 397; // height / width (rear view)
+const TRUCK_ASPECT = 716 / 619; // height / width (includes tire shadow + taillight road glow)
+const TRUCK_TIRE_ANCHOR = 594 / 716; // tire contact line from top of padded sprite
 
 // Exact right-hand lane centerline waypoints measured from splash-bg-highway.jpg
 const ROAD_PATH = [
@@ -76,7 +77,7 @@ export default function AnimatedSplashScreen() {
     };
   }, [truckAnim, bounceAnim]);
 
-  const baseTruckW = Math.round(Math.min(width * 0.24, renderedW * 0.21, 150));
+  const baseTruckW = Math.round(Math.min(width * 0.30, renderedW * 0.26, 196));
   const baseTruckH = Math.round(baseTruckW * TRUCK_ASPECT);
 
   // Align scaled tire bottom cleanly onto the exact asphalt waypoint (ny)
@@ -88,7 +89,10 @@ export default function AnimatedSplashScreen() {
   const translateY = truckAnim.interpolate({
     inputRange,
     outputRange: ROAD_PATH.map(
-      (wp) => toScreenY(wp.ny) - baseTruckH / 2 - (baseTruckH * wp.scale) / 2,
+      (wp) =>
+        toScreenY(wp.ny) -
+        baseTruckH / 2 -
+        baseTruckH * (TRUCK_TIRE_ANCHOR - 0.5) * wp.scale,
     ),
   });
   const scale = truckAnim.interpolate({
