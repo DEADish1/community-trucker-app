@@ -138,16 +138,17 @@ export async function fetchRegionalFuelBenchmark(
   }
 
   const apiKey = process.env.EXPO_PUBLIC_EIA_API_KEY?.trim() || 'DEMO_KEY';
+  // Percent-encode brackets so iOS NSURLSession / RFC 3986 never rejects the query string
   const url =
     `https://api.eia.gov/v2/petroleum/pri/gnd/data/` +
     `?api_key=${encodeURIComponent(apiKey)}` +
     `&frequency=weekly` +
-    `&data[0]=value` +
-    `&facets[duoarea][]=${encodeURIComponent(region.code)}` +
-    `&facets[product][]=EPMR` +
-    `&facets[product][]=EPD2D` +
-    `&sort[0][column]=period` +
-    `&sort[0][direction]=desc` +
+    `&data%5B0%5D=value` +
+    `&facets%5Bduoarea%5D%5B%5D=${encodeURIComponent(region.code)}` +
+    `&facets%5Bproduct%5D%5B%5D=EPMR` +
+    `&facets%5Bproduct%5D%5B%5D=EPD2D` +
+    `&sort%5B0%5D%5Bcolumn%5D=period` +
+    `&sort%5B0%5D%5Bdirection%5D=desc` +
     `&offset=0&length=12`;
 
   try {
