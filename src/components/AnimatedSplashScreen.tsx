@@ -11,19 +11,29 @@ import {
 
 const BG_NATURAL_W = 756;
 const BG_NATURAL_H = 1344;
-const TRUCK_ASPECT = 440 / 900; // height / width
+const TRUCK_ASPECT = 560 / 397; // height / width (rear view)
+
+// Exact right-hand lane centerline waypoints measured from splash-bg-highway.jpg
+const ROAD_PATH = [
+  { t: 0.0, nx: 0.77, ny: 0.80, scale: 1.0, tilt: '-2.5deg' },
+  { t: 0.2, nx: 0.65, ny: 0.75, scale: 0.76, tilt: '-3deg' },
+  { t: 0.42, nx: 0.50, ny: 0.70, scale: 0.56, tilt: '0deg' },
+  { t: 0.62, nx: 0.55, ny: 0.66, scale: 0.40, tilt: '2.5deg' },
+  { t: 0.78, nx: 0.64, ny: 0.64, scale: 0.30, tilt: '1.5deg' },
+  { t: 0.9, nx: 0.56, ny: 0.62, scale: 0.22, tilt: '-2deg' },
+  { t: 1.0, nx: 0.45, ny: 0.605, scale: 0.16, tilt: '-1deg' },
+];
 
 export default function AnimatedSplashScreen() {
   const { width, height } = useWindowDimensions();
   const logoSize = Math.round(Math.min(width * 0.84, height * 0.40, 500));
 
   // Compute exact rendered bounds of resizeMode="cover" background image
-  // so the semi truck stays aligned with the curving asphalt lane on both iPhone & iPad.
+  // so the semi truck stays dead-center in the right-hand lane on both iPhone & iPad.
   const coverScale = Math.max(width / BG_NATURAL_W, height / BG_NATURAL_H);
   const renderedW = BG_NATURAL_W * coverScale;
   const renderedH = BG_NATURAL_H * coverScale;
   const offsetX = (width - renderedW) / 2;
-  // Anchor slightly lower (0.62) on wider screens like iPad so the curvy road is always fully visible
   const verticalBias = width / height > 0.6 ? 0.82 : 0.5;
   const offsetY = (height - renderedH) * verticalBias;
 
@@ -37,15 +47,15 @@ export default function AnimatedSplashScreen() {
     const driveLoop = Animated.loop(
       Animated.timing(truckAnim, {
         toValue: 1,
-        duration: 3400,
-        easing: Easing.inOut(Easing.cubic),
+        duration: 3600,
+        easing: Easing.inOut(Easing.sin),
         useNativeDriver: true,
       }),
     );
     const bounceLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(bounceAnim, {
-          toValue: -2,
+          toValue: -1.5,
           duration: 180,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
@@ -66,39 +76,32 @@ export default function AnimatedSplashScreen() {
     };
   }, [truckAnim, bounceAnim]);
 
-  const baseTruckW = Math.round(Math.min(width * 0.44, renderedW * 0.36, 300));
+  const baseTruckW = Math.round(Math.min(width * 0.24, renderedW * 0.21, 150));
   const baseTruckH = Math.round(baseTruckW * TRUCK_ASPECT);
 
-  // Follow the actual right-hand lane of the curvy S-bend road in splash-bg-highway.jpg
+  // Align scaled tire bottom cleanly onto the exact asphalt waypoint (ny)
+  const inputRange = ROAD_PATH.map((wp) => wp.t);
   const translateX = truckAnim.interpolate({
-    inputRange: [0, 0.3, 0.65, 1],
-    outputRange: [
-      toScreenX(0.68) - baseTruckW / 2,
-      toScreenX(0.50) - baseTruckW / 2,
-      toScreenX(0.61) - baseTruckW / 2,
-      toScreenX(0.47) - baseTruckW / 2,
-    ],
+    inputRange,
+    outputRange: ROAD_PATH.map((wp) => toScreenX(wp.nx) - baseTruckW / 2),
   });
   const translateY = truckAnim.interpolate({
-    inputRange: [0, 0.3, 0.65, 1],
-    outputRange: [
-      toScreenY(0.80) - baseTruckH * 0.78,
-      toScreenY(0.71) - baseTruckH * 0.78,
-      toScreenY(0.66) - baseTruckH * 0.78,
-      toScreenY(0.61) - baseTruckH * 0.78,
-    ],
+    inputRange,
+    outputRange: ROAD_PATH.map(
+      (wp) => toScreenY(wp.ny) - baseTruckH / 2 - (baseTruckH * wp.scale) / 2,
+    ),
   });
   const scale = truckAnim.interpolate({
-    inputRange: [0, 0.3, 0.65, 1],
-    outputRange: [1.0, 0.62, 0.40, 0.22],
+    inputRange,
+    outputRange: ROAD_PATH.map((wp) => wp.scale),
   });
   const rotate = truckAnim.interpolate({
-    inputRange: [0, 0.3, 0.65, 1],
-    outputRange: ['-6deg', '8deg', '-4deg', '6deg'],
+    inputRange,
+    outputRange: ROAD_PATH.map((wp) => wp.tilt),
   });
   const opacity = truckAnim.interpolate({
-    inputRange: [0, 0.1, 0.86, 1],
-    outputRange: [0, 1, 0.9, 0],
+    inputRange: [0, 0.08, 0.88, 1],
+    outputRange: [0, 1, 0.92, 0],
   });
 
   return (
@@ -116,7 +119,7 @@ export default function AnimatedSplashScreen() {
         resizeMode="stretch"
       />
 
-      {/* Realistic Class 8 sleeper semi truck cruising along the S-bend curve */}
+      {/* Symmetrical dead-on rear view Class 8 semi truck driving smoothly along the S-bend lane */}
       <Animated.Image
         source={require('../assets/splash-semi-truck.png')}
         resizeMode="contain"
