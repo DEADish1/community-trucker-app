@@ -872,7 +872,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   ]}
                 >
                   <Text style={styles.pinText}>
-                    ⛽ ${f.dieselPriceCash.toFixed(2)}
+                    {f.dieselPriceCash > 0 ? `⛽ $${f.dieselPriceCash.toFixed(2)}` : '⛽ --'}
                   </Text>
                 </View>
               )}

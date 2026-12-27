@@ -177,7 +177,7 @@ export default function DestinationSearchModal({
             id: station.id,
             kind: 'FUEL' as const,
             label: station.name,
-            subtitle: `${distanceMiles.toFixed(1)} mi${distLabel} · $${station.dieselPriceCash.toFixed(2)} · ${
+            subtitle: `${distanceMiles.toFixed(1)} mi${distLabel} · ${station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'} · ${
               station.canopyHeightInches
                 ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)}`
                 : 'Canopy ?'
@@ -210,7 +210,7 @@ export default function DestinationSearchModal({
             id: station.id,
             kind: 'FUEL' as const,
             label: station.name,
-            subtitle: `${distanceMiles.toFixed(1)} mi from ${stopName} · $${station.dieselPriceCash.toFixed(2)} · ${
+            subtitle: `${distanceMiles.toFixed(1)} mi from ${stopName} · ${station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'} · ${
               station.canopyHeightInches
                 ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)}`
                 : 'Canopy ?'
@@ -271,7 +271,7 @@ export default function DestinationSearchModal({
           id: f.id,
           kind: 'FUEL' as const,
           label: f.name,
-          subtitle: `${dist.toFixed(1)} mi · ${recText}Diesel $${f.dieselPriceCash.toFixed(2)} · ${f.parkingStatus}`,
+          subtitle: `${dist.toFixed(1)} mi · ${recText}Diesel ${f.dieselPriceCash > 0 ? `$${f.dieselPriceCash.toFixed(2)}` : '--'} · ${f.parkingStatus}`,
           coordinate: { latitude: f.latitude, longitude: f.longitude },
         };
       });

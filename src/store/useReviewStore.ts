@@ -94,7 +94,7 @@ export function getRecommendedPlacesNear(
       avgRating: effectiveRating,
       reviewCount: summary.count,
       recommendCount: summary.recommendCount,
-      subtitle: `${dist.toFixed(1)} mi · $${station.dieselPriceCash.toFixed(2)} · ${recLabel}`,
+      subtitle: `${dist.toFixed(1)} mi · ${station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'} · ${recLabel}`,
       fuelStation: station,
       score,
     });
