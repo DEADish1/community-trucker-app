@@ -1,6 +1,7 @@
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import AnimatedSplashScreen from './src/components/AnimatedSplashScreen';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
 import {
   applyDownloadedUpdate,
@@ -54,8 +55,6 @@ export default function App() {
   } | null>(null);
 
   const [showSplash, setShowSplash] = useState(true);
-  const { width: winWidth, height: winHeight } = useWindowDimensions();
-  const splashLogoSize = Math.round(Math.min(winWidth * 0.88, winHeight * 0.44, 560));
   const [updateInfo, setUpdateInfo] = useState<AppUpdateResult | null>(null);
   const [isRestartingUpdate, setIsRestartingUpdate] = useState(false);
 
@@ -179,25 +178,7 @@ export default function App() {
           statusBarTranslucent
           onRequestClose={() => setShowSplash(false)}
         >
-          <View style={styles.splash}>
-            <Image
-              source={require('./src/assets/splash-bg-highway.jpg')}
-              style={styles.splashBg}
-              resizeMode="cover"
-            />
-            <View style={[styles.splashCenter, { paddingTop: Math.max(24, Math.round(winHeight * 0.06)) }]}>
-              <Image
-                source={require('./src/assets/community-logo.png')}
-                style={{ width: splashLogoSize, height: splashLogoSize }}
-                resizeMode="contain"
-              />
-            </View>
-            <View style={styles.splashFooter}>
-              <View style={styles.splashAccentBar} />
-              <Text style={styles.splashFrom}>from</Text>
-              <Text style={styles.splashCompany}>KB Software Productions</Text>
-            </View>
-          </View>
+          <AnimatedSplashScreen />
         </Modal>
       </View>
     </SafeAreaProvider>
@@ -207,51 +188,6 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  splash: {
-    flex: 1,
-    backgroundColor: '#1A1A16',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 56,
-  },
-  splashBg: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  splashCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    zIndex: 2,
-  },
-  splashAccentBar: {
-    width: 64,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: '#FE6C16',
-    marginBottom: 10,
-  },
-  splashFooter: {
-    alignItems: 'center',
-    gap: 3,
-    zIndex: 2,
-  },
-  splashFrom: {
-    color: '#FE6C16',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-  },
-  splashCompany: {
-    color: '#F8F1E3',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 1.2,
   },
   updateBackdrop: {
     flex: 1,
