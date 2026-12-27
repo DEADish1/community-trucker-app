@@ -50,14 +50,14 @@ export default function FuelMarketPanel({ location, theme }: { location: LatLng;
               accessibilityState={{ selected }}
               onPress={() => { setGrade(key); setExpanded(false); }}
               style={[styles.grade, {
-                backgroundColor: selected ? theme.chipActiveBg : theme.surfaceElevated,
-                borderColor: selected ? theme.chipActiveBg : theme.border,
+                backgroundColor: selected ? theme.primary : theme.surfaceElevated,
+                borderColor: selected ? theme.primary : theme.border,
               }]}
             >
-              <Text style={[styles.caption, { color: selected ? theme.chipActiveText : theme.textMuted }]}>
+              <Text style={[styles.caption, { color: selected ? theme.primaryText : theme.textMuted }]}>
                 {key === 'gas' ? 'Regular gas' : 'Diesel #2'}
               </Text>
-              <Text style={[styles.value, { color: selected ? theme.chipActiveText : theme.text }]}>
+              <Text style={[styles.value, { color: selected ? theme.primaryText : theme.text }]}>
                 {price ? '$' + price.toFixed(3) : '—'}
               </Text>
             </Pressable>
@@ -66,21 +66,21 @@ export default function FuelMarketPanel({ location, theme }: { location: LatLng;
       </View>
       {market && (
         <Text style={[heading, { fontSize: 14 }]}>
-          {market.state} station prices · {grade === 'gas' ? 'Regular gas' : 'Diesel #2'}
+          {market.state} statewide · {grade === 'gas' ? 'Regular gas' : 'Diesel #2'}
         </Text>
       )}
-      {rows.slice(0, expanded ? rows.length : 3).map(row => (
+      {rows.slice(0, expanded ? rows.length : 1).map(row => (
         <View key={row.id} style={[styles.row, { borderColor: theme.border }]}>
           <View style={{ flex: 1 }}>
             <Text style={heading}>{row.name}</Text>
             <Text style={[styles.caption, muted]}>{row.city} · {postedTime(row.reportedAt)}</Text>
           </View>
-          <Text style={[styles.stationPrice, { color: theme.success }]}>${row.price.toFixed(3)}</Text>
+          <Text style={[styles.stationPrice, { color: theme.positive }]}>${row.price.toFixed(3)}</Text>
         </View>
       ))}
-      {rows.length > 3 && (
+      {rows.length > 1 && (
         <Pressable accessibilityRole="button" onPress={() => setExpanded(!expanded)} style={styles.action}>
-          <Text style={[heading, { color: theme.info }]}>{expanded ? 'Show fewer' : 'Show all ' + rows.length + ' prices'}</Text>
+          <Text style={[heading, { color: theme.link }]}>{expanded ? 'Show fewer' : 'Show all ' + rows.length + ' prices'}</Text>
         </Pressable>
       )}
       {rows.length > 0 && <Text style={[styles.caption, muted]}>Fuel Intel by Rootz · Selected stops statewide</Text>}
@@ -91,7 +91,7 @@ export default function FuelMarketPanel({ location, theme }: { location: LatLng;
       )}
       {!loading && (!market || market.unavailable || !average) && (
         <Pressable accessibilityRole="button" onPress={retry} style={styles.action}>
-          <Text style={[heading, { color: theme.info }]}>Retry prices</Text>
+          <Text style={[heading, { color: theme.link }]}>Retry prices</Text>
         </Pressable>
       )}
     </View>
@@ -107,5 +107,5 @@ const styles = StyleSheet.create({
   value: { fontSize: 23, fontWeight: '900', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 7, borderTopWidth: StyleSheet.hairlineWidth },
   stationPrice: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  action: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  action: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

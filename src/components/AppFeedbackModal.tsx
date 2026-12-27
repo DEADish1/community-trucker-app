@@ -21,7 +21,7 @@ import { useLogStore } from '../store/useLogStore';
 import { useTruckStore } from '../store/useTruckStore';
 import { AppTheme } from '../theme/theme';
 import { AppFeedbackCategory } from '../types/models';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 interface AppFeedbackModalProps {
   visible: boolean;
@@ -31,10 +31,10 @@ interface AppFeedbackModalProps {
 }
 
 const CATEGORIES: { key: AppFeedbackCategory; label: string }[] = [
-  { key: 'IDEA', label: '💡 Feature Idea' },
-  { key: 'BUG', label: '🐛 Bug Report' },
-  { key: 'MAP_ROUTE', label: '🗺️ Map / Route Issue' },
-  { key: 'PRAISE', label: '⭐ Love Something' },
+  { key: 'IDEA', label: 'Feature Idea' },
+  { key: 'BUG', label: 'Bug Report' },
+  { key: 'MAP_ROUTE', label: 'Map / Route Issue' },
+  { key: 'PRAISE', label: 'Love Something' },
 ];
 
 export default function AppFeedbackModal({
@@ -107,33 +107,17 @@ export default function AppFeedbackModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View>
-            <Text style={[styles.title, { color: theme.text }]}>
-              App Feedback & Bug Report
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Built for truckers first — help shape the next update
-            </Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title="Send feedback" icon="message-text-outline" onClose={onClose}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
           persistentScrollbar
           contentContainerStyle={styles.content}
         >
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.sectionLabel, { color: theme.info }]}>
+            <Text style={[styles.sectionLabel, { color: theme.link }]}>
               FEEDBACK CATEGORY
             </Text>
             <View style={styles.chipWrap}>
@@ -151,7 +135,7 @@ export default function AppFeedbackModal({
                       },
                     ]}
                   >
-                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontWeight: '800', fontSize: 12 }}>
                       {c.label}
                     </Text>
                   </Pressable>
@@ -165,7 +149,7 @@ export default function AppFeedbackModal({
               </Text>
               {[1, 2, 3, 4, 5].map((n) => (
                 <Pressable key={n} onPress={() => setRating(n)} hitSlop={6}>
-                  <Text style={{ fontSize: 22, color: n <= rating ? '#F59E0B' : theme.border }}>
+                  <Text style={{ fontSize: 22, color: n <= rating ? '#FFBF32' : theme.border }}>
                     ★
                   </Text>
                 </Pressable>
@@ -202,7 +186,7 @@ export default function AppFeedbackModal({
             </Text>
 
             {statusMsg && (
-              <Text style={{ color: statusMsg.startsWith('✓') ? theme.success : theme.warning, fontWeight: '800', fontSize: 13 }}>
+              <Text style={{ color: statusMsg.startsWith('✓') ? theme.positive : theme.link, fontWeight: '800', fontSize: 13 }}>
                 {statusMsg}
               </Text>
             )}
@@ -218,8 +202,8 @@ export default function AppFeedbackModal({
                 onPress={() => void handleShare()}
                 style={[styles.secondaryBtn, { borderColor: theme.info }]}
               >
-                <Text style={{ color: theme.info, fontWeight: '900', fontSize: 13 }}>
-                  📤 Share / Email
+                <Text style={{ color: theme.link, fontWeight: '900', fontSize: 13 }}>
+                  Share / Email
                 </Text>
               </Pressable>
             </View>
@@ -239,7 +223,7 @@ export default function AppFeedbackModal({
                 style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border, gap: 4 }]}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Text style={{ color: theme.info, fontWeight: '900', fontSize: 11 }}>
+                  <Text style={{ color: theme.link, fontWeight: '900', fontSize: 11 }}>
                     {fb.category} · {'★'.repeat(fb.rating)}
                   </Text>
                   <Text style={{ color: theme.textMuted, fontSize: 11 }}>
@@ -253,34 +237,19 @@ export default function AppFeedbackModal({
             ))
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  subtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 14, fontWeight: '800' },
   content: { padding: 16, gap: 12, paddingBottom: 68 },
   card: { borderRadius: 16, borderWidth: 1, padding: 15, gap: 10 },
   sectionLabel: { fontSize: 11, fontWeight: '900', letterSpacing: 0.7 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: { minHeight: 44, justifyContent:'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   starsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: {
+  input: { minHeight: 46,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -297,11 +266,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  primaryBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '900' },
   secondaryBtn: {
     minHeight: 48,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,

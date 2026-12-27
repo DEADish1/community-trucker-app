@@ -159,8 +159,8 @@ export default function CommunityReviewsSection({
             COMMUNITY TRUCKER REVIEWS
           </Text>
           {summary.count > 0 ? (
-            <Text style={{ color: theme.success, fontWeight: '900', fontSize: 13 }}>
-              👍 {summary.recommendPct}% Recommended · ★ {summary.avgRating?.toFixed(1)} (
+            <Text style={{ color: theme.positive, fontWeight: '900', fontSize: 13 }}>
+              {summary.recommendPct}% Recommended · ★ {summary.avgRating?.toFixed(1)} (
               {summary.count} {summary.count === 1 ? 'review' : 'reviews'})
             </Text>
           ) : (
@@ -176,8 +176,8 @@ export default function CommunityReviewsSection({
             { backgroundColor: theme.surface, borderColor: theme.primary },
           ]}
         >
-          <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 12 }}>
-            {composing ? 'Cancel' : '✍️ Review'}
+          <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
+            {composing ? 'Cancel' : 'Review'}
           </Text>
         </Pressable>
       </View>
@@ -197,12 +197,12 @@ export default function CommunityReviewsSection({
             >
               <Text
                 style={{
-                  color: recommended ? '#FFFFFF' : theme.text,
+                  color: recommended ? '#F8F1E3' : theme.text,
                   fontWeight: '900',
                   fontSize: 12,
                 }}
               >
-                👍 Recommend
+                Recommend
               </Text>
             </Pressable>
             <Pressable
@@ -217,12 +217,12 @@ export default function CommunityReviewsSection({
             >
               <Text
                 style={{
-                  color: !recommended ? '#FFFFFF' : theme.text,
+                  color: !recommended ? '#F8F1E3' : theme.text,
                   fontWeight: '900',
                   fontSize: 12,
                 }}
               >
-                👎 Caution
+                Caution
               </Text>
             </Pressable>
           </View>
@@ -236,7 +236,7 @@ export default function CommunityReviewsSection({
                 <Text
                   style={{
                     fontSize: 20,
-                    color: star <= rating ? '#FACC15' : theme.border,
+                    color: star <= rating ? '#FFBF32' : theme.border,
                   }}
                 >
                   ★
@@ -260,14 +260,14 @@ export default function CommunityReviewsSection({
                       style={[
                         styles.tagChip,
                         {
-                          backgroundColor: active ? '#15803D' : theme.surface,
-                          borderColor: active ? '#22C55E' : theme.border,
+                          backgroundColor: active ? '#3E613B' : theme.surface,
+                          borderColor: active ? '#3E613B' : theme.border,
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          color: active ? '#FFFFFF' : theme.text,
+                          color: active ? '#F8F1E3' : theme.text,
                           fontSize: 11,
                           fontWeight: '800',
                         }}
@@ -309,11 +309,8 @@ export default function CommunityReviewsSection({
                     >
                       <Text
                         style={{
-                          color: active ? '#FFFFFF' : theme.text,
-                          fontSize: 11,
-                          fontWeight: '800',
-                        }}
-                      >
+                          color: active ? (opt.key==='No Entry' ? '#F8F1E3' : theme.primaryText) : theme.text, fontSize: 11, fontWeight:'800',
+                        }}>
                         {opt.label}
                       </Text>
                     </Pressable>
@@ -345,7 +342,7 @@ export default function CommunityReviewsSection({
                         >
                           <Text
                             style={{
-                              color: active ? '#FFFFFF' : theme.text,
+                              color: active ? theme.primaryText : theme.text,
                               fontSize: 11,
                               fontWeight: '700',
                             }}
@@ -389,7 +386,7 @@ export default function CommunityReviewsSection({
                         >
                           <Text
                             style={{
-                              color: active ? '#FFFFFF' : theme.text,
+                              color: active ? '#F8F1E3' : theme.text,
                               fontSize: 11,
                               fontWeight: '800',
                             }}
@@ -422,7 +419,7 @@ export default function CommunityReviewsSection({
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : theme.text,
+                      color: active ? theme.primaryText : theme.text,
                       fontSize: 11,
                       fontWeight: '700',
                     }}
@@ -470,7 +467,7 @@ export default function CommunityReviewsSection({
             onPress={handleSubmit}
             style={[styles.postBtn, { backgroundColor: theme.success }]}
           >
-            <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+            <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
               Post Trucker Review
             </Text>
           </Pressable>
@@ -484,9 +481,9 @@ export default function CommunityReviewsSection({
         >
           <View style={styles.headerRow}>
             <Text style={{ color: theme.text, fontWeight: '800', fontSize: 12 }}>
-              {rev.recommended ? '👍' : '👎'} {rev.authorName}
+              {rev.recommended ? 'Recommended ·' : 'Caution ·'} {rev.authorName}
             </Text>
-            <Text style={{ color: '#FACC15', fontWeight: '900', fontSize: 12 }}>
+            <Text style={{ color: '#FFBF32', fontWeight: '900', fontSize: 12 }}>
               {'★'.repeat(rev.rating)}
             </Text>
           </View>
@@ -497,8 +494,8 @@ export default function CommunityReviewsSection({
             rev.entryDifficulty ||
             rev.lotSurface ||
             rev.overnightAllowed !== undefined) && (
-            <Text style={{ color: theme.success, fontSize: 11, fontWeight: '800' }}>
-              🚛{' '}
+            <Text style={{ color: theme.positive, fontSize: 11, fontWeight: '800' }}>
+              {' '}
               {[
                 rev.parkingTruckTypes?.length
                   ? `Fits: ${rev.parkingTruckTypes.join(', ')}`
@@ -514,7 +511,7 @@ export default function CommunityReviewsSection({
             </Text>
           )}
           {rev.tags.length > 0 && (
-            <Text style={{ color: theme.info, fontSize: 11, fontWeight: '700' }}>
+            <Text style={{ color: theme.link, fontSize: 11, fontWeight: '700' }}>
               {rev.tags.join(' · ')}
             </Text>
           )}
@@ -527,7 +524,7 @@ export default function CommunityReviewsSection({
 const styles = StyleSheet.create({
   box: {
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 12,
     gap: 8,
   },
@@ -546,7 +543,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   form: {
     borderTopWidth: 1,
@@ -561,7 +558,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: 8,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
   },
   starsRow: {
@@ -580,8 +577,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,

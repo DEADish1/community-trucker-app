@@ -1,9 +1,8 @@
+import { mapStyles } from '../theme/mapStyle';
 import React, { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   isNativeMapLibreAvailable,
-  OPENFREEMAP_STYLE_DAY,
-  OPENFREEMAP_STYLE_NIGHT,
 } from '../services/nativeMapLibreBridge';
 import { computeZoneFromLine } from '../services/offlineZoneService';
 import { AppTheme, ThemeMode } from '../theme/theme';
@@ -131,7 +130,7 @@ export default function OfflineZoneMapPicker({
     <View style={[styles.mapWrap, { borderColor: theme.border }]}>
       <Map
         style={styles.map}
-        mapStyle={themeMode === 'night' ? OPENFREEMAP_STYLE_NIGHT : OPENFREEMAP_STYLE_DAY}
+        mapStyle={mapStyles[themeMode]}
         attribution={false}
         logo={false}
         compass={false}
@@ -164,7 +163,7 @@ export default function OfflineZoneMapPicker({
             id="offline-zone-circle-fill"
             type="fill"
             paint={{
-              'fill-color': drawMode === 'LINE' ? '#22C55E' : '#0EA5E9',
+              'fill-color': drawMode === 'LINE' ? '#3E613B' : '#A73D09',
               'fill-opacity': 0.18,
             }}
           />
@@ -172,7 +171,7 @@ export default function OfflineZoneMapPicker({
             id="offline-zone-circle-line"
             type="line"
             paint={{
-              'line-color': drawMode === 'LINE' ? '#16A34A' : '#0284C7',
+              'line-color': drawMode === 'LINE' ? '#3E613B' : '#A73D09',
               'line-width': 2.5,
               'line-dasharray': [3, 2],
             }}
@@ -187,7 +186,7 @@ export default function OfflineZoneMapPicker({
               filter={['==', ['geometry-type'], 'LineString']}
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{
-                'line-color': '#22C55E',
+                'line-color': '#3E613B',
                 'line-width': 4,
               }}
             />
@@ -197,9 +196,9 @@ export default function OfflineZoneMapPicker({
               filter={['==', ['geometry-type'], 'Point']}
               paint={{
                 'circle-radius': 6,
-                'circle-color': '#FFFFFF',
+                'circle-color': '#F8F1E3',
                 'circle-stroke-width': 2.5,
-                'circle-stroke-color': '#16A34A',
+                'circle-stroke-color': '#3E613B',
               }}
             />
           </GeoJSONSource>
@@ -256,7 +255,7 @@ export default function OfflineZoneMapPicker({
             onPress={onClearLine}
             style={[styles.lineBtn, { backgroundColor: theme.surface, borderColor: theme.danger }]}
           >
-            <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>Clear</Text>
+            <Text style={{ color: theme.negative, fontSize: 12, fontWeight: '800' }}>Clear</Text>
           </Pressable>
         </View>
       )}
@@ -268,7 +267,7 @@ const styles = StyleSheet.create({
   mapWrap: {
     height: 290,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -287,13 +286,13 @@ const styles = StyleSheet.create({
     top: 10,
     left: 10,
     right: 60,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    backgroundColor: 'rgba(26, 26, 22, 0.88)',
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   hintText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 11,
     fontWeight: '800',
   },
@@ -307,7 +306,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -327,6 +326,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
 });

@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import AccountAuthModal from '../components/AccountAuthModal';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import TruckSpecsForm from '../components/TruckSpecsForm';
 import { INITIAL_MAP_REGION } from '../data/mockData';
 import { searchLocalAddresses } from '../services/localPoiService';
@@ -214,41 +214,24 @@ export default function FleetSettingsScreen({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              🏢 In-App Fleet Manager
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Manage fleet rules, rigs, drivers & dispatch completely in-app
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable
-              onPress={() => void handleExportFleetSummary()}
-              style={[styles.closeBtn, { backgroundColor: theme.info }]}
-            >
-              <Text style={[styles.closeText, { color: '#FFFFFF' }]}>📤 Report</Text>
-            </Pressable>
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          </View>
-        </View>
+      <DriverPage theme={theme} title="Fleet manager" icon="truck-cargo-container" onClose={onClose} action={{label:"Report",press:handleExportFleetSummary}}>
 
+        <ScrollView
+          style={{ flex: 1 }}
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator
+          persistentScrollbar
+          contentContainerStyle={styles.content}
+        >
         {/* Master Fleet Mode Toggle */}
-        <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
+        <View style={{ gap: 10 }}>
           {authSession?.mode === 'FLEET_TRUCK' && (
             <View
               style={[
                 styles.card,
                 {
                   backgroundColor: theme.surfaceElevated,
-                  borderColor: '#6366F1',
+                  borderColor: '#A73D09',
                   padding: 10,
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -257,8 +240,8 @@ export default function FleetSettingsScreen({
               ]}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#A5B4FC', fontWeight: '900', fontSize: 12 }}>
-                  🚛 FLEET SESSION · {authSession.fleetCode} · TRUCK #{authSession.truckNumber}
+                <Text style={{ color: theme.link, fontWeight: '900', fontSize: 12 }}>
+                  FLEET SESSION · {authSession.fleetCode} · TRUCK #{authSession.truckNumber}
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '600' }}>
                   No user account required — signed in directly to truck unit
@@ -270,10 +253,10 @@ export default function FleetSettingsScreen({
                   paddingHorizontal: 10,
                   paddingVertical: 6,
                   borderRadius: 8,
-                  backgroundColor: '#4F46E5',
+                  backgroundColor: '#A73D09',
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>
+                <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 11 }}>
                   Switch Truck #
                 </Text>
               </Pressable>
@@ -284,7 +267,7 @@ export default function FleetSettingsScreen({
               styles.card,
               {
                 backgroundColor: theme.surface,
-                borderColor: fleet.fleetEnabled ? '#6366F1' : theme.border,
+                borderColor: fleet.fleetEnabled ? '#A73D09' : theme.border,
                 padding: 12,
               },
             ]}
@@ -292,7 +275,7 @@ export default function FleetSettingsScreen({
             <View style={styles.switchRow}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[styles.cardTitle, { color: theme.text }]}>
-                  Built-In Fleet Mode {fleet.fleetEnabled ? 'ON' : 'OFF'}
+                  Fleet mode {fleet.fleetEnabled ? 'ON' : 'OFF'}
                 </Text>
                 <Text style={[styles.helper, { color: theme.textMuted }]}>
                   {fleet.fleetEnabled
@@ -303,8 +286,8 @@ export default function FleetSettingsScreen({
               <Switch
                 value={fleet.fleetEnabled}
                 onValueChange={(fleetEnabled) => updateFleet({ fleetEnabled })}
-                trackColor={{ false: theme.border, true: '#6366F1' }}
-                thumbColor="#FFFFFF"
+                trackColor={{ false: theme.border, true: theme.primary }}
+                thumbColor="#F8F1E3"
               />
             </View>
           </View>
@@ -312,9 +295,9 @@ export default function FleetSettingsScreen({
           <View style={styles.tabsRow}>
             {(
               [
-                { key: 'POLICY', label: '📋 Policy & Fuel' },
-                { key: 'VEHICLES', label: `🚛 Fleet Units (${profiles.length})` },
-                { key: 'DISPATCH', label: `👥 Drivers & Loads (${dispatches.filter((d) => !d.completed).length})` },
+                { key: 'POLICY', label: 'Policy & fuel' },
+                { key: 'VEHICLES', label: `Units (${profiles.length})` },
+                { key: 'DISPATCH', label: `Dispatch` },
               ] as { key: FleetTab; label: string }[]
             ).map((t) => {
               const active = tab === t.key;
@@ -328,14 +311,14 @@ export default function FleetSettingsScreen({
                   style={[
                     styles.tabChip,
                     {
-                      backgroundColor: active ? '#4F46E5' : theme.surface,
-                      borderColor: active ? '#6366F1' : theme.border,
+                      backgroundColor: active ? theme.chipActiveBg : theme.surface,
+                      borderColor: active ? theme.chipActiveBg : theme.border,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : theme.text,
+                      color: active ? theme.chipActiveText : theme.text,
                       fontWeight: '800',
                       fontSize: 12,
                     }}
@@ -348,13 +331,7 @@ export default function FleetSettingsScreen({
           </View>
         </View>
 
-        <ScrollView
-          style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator
-          persistentScrollbar
-          contentContainerStyle={styles.content}
-        >
+
           {tab === 'POLICY' && (
             <>
               <View
@@ -363,7 +340,7 @@ export default function FleetSettingsScreen({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.sectionEyebrow, { color: theme.info }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.link }]}>
                   CARRIER & UNIT IDENTITY
                 </Text>
                 <View style={styles.row}>
@@ -452,7 +429,7 @@ export default function FleetSettingsScreen({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.sectionEyebrow, { color: theme.success }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.positive }]}>
                   FLEET FUEL & CARD NETWORKS
                 </Text>
                 <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
@@ -468,12 +445,12 @@ export default function FleetSettingsScreen({
                         style={[
                           styles.chip,
                           {
-                            backgroundColor: active ? '#6366F1' : theme.bg,
-                            borderColor: active ? '#6366F1' : theme.border,
+                            backgroundColor: active ? theme.chipActiveBg : theme.bg,
+                            borderColor: active ? theme.chipActiveBg : theme.border,
                           },
                         ]}
                       >
-                        <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                        <Text style={{ color: active ? theme.chipActiveText : theme.text, fontWeight: '800', fontSize: 12 }}>
                           {active ? `✓ ${brand}` : brand}
                         </Text>
                       </Pressable>
@@ -494,12 +471,12 @@ export default function FleetSettingsScreen({
                         style={[
                           styles.chip,
                           {
-                            backgroundColor: active ? '#0D9488' : theme.bg,
-                            borderColor: active ? '#0D9488' : theme.border,
+                            backgroundColor: active ? theme.chipActiveBg : theme.bg,
+                            borderColor: active ? theme.chipActiveBg : theme.border,
                           },
                         ]}
                       >
-                        <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                        <Text style={{ color: active ? theme.chipActiveText : theme.text, fontWeight: '800', fontSize: 12 }}>
                           {active ? `✓ ${net}` : net}
                         </Text>
                       </Pressable>
@@ -521,8 +498,8 @@ export default function FleetSettingsScreen({
                     onValueChange={(requireFuelNetworkMatch) =>
                       updateFleet({ requireFuelNetworkMatch })
                     }
-                    trackColor={{ false: theme.border, true: '#10B981' }}
-                    thumbColor="#FFFFFF"
+                    trackColor={{ false: theme.border, true: '#3E613B' }}
+                    thumbColor="#F8F1E3"
                   />
                 </View>
               </View>
@@ -533,7 +510,7 @@ export default function FleetSettingsScreen({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.sectionEyebrow, { color: theme.warning }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.link }]}>
                   SPEED, GOVERNOR &amp; DRIVING POLICIES
                 </Text>
                 <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
@@ -559,7 +536,7 @@ export default function FleetSettingsScreen({
                           },
                         ]}
                       >
-                        <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                        <Text style={{ color: active ? theme.primaryText : theme.text, fontWeight: '800', fontSize: 12 }}>
                           {item.label}
                         </Text>
                       </Pressable>
@@ -587,9 +564,9 @@ export default function FleetSettingsScreen({
                         setCustomGovInput(String(rounded));
                       }
                     }}
-                    style={[styles.chip, { backgroundColor: '#4F46E5', borderColor: '#6366F1' }]}
+                    style={[styles.chip, { backgroundColor: '#A73D09', borderColor: '#A73D09' }]}
                   >
-                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+                    <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 12 }}>
                       Set Co. Cap
                     </Text>
                   </Pressable>
@@ -697,7 +674,7 @@ export default function FleetSettingsScreen({
                               ? theme.info
                               : theme.warning,
                         borderWidth: 2.5,
-                        borderColor: '#FFFFFF',
+                        borderColor: '#F8F1E3',
                         shadowColor: '#000',
                         shadowOpacity: 0.3,
                         shadowRadius: 4,
@@ -725,7 +702,7 @@ export default function FleetSettingsScreen({
                               },
                             ]}
                           >
-                            <Text style={{ color: active ? '#FFFFFF' : theme.text, fontSize: 11, fontWeight: '800' }}>
+                            <Text style={{ color: active ? theme.primaryText : theme.text, fontSize: 11, fontWeight: '800' }}>
                               {preset > 0 ? `+${preset}` : preset}
                             </Text>
                           </Pressable>
@@ -756,7 +733,7 @@ export default function FleetSettingsScreen({
                           },
                         ]}
                       >
-                        <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                        <Text style={{ color: active ? theme.primaryText : theme.text, fontWeight: '800', fontSize: 12 }}>
                           {item.label}
                         </Text>
                       </Pressable>
@@ -779,7 +756,7 @@ export default function FleetSettingsScreen({
                       updateFleet({ autoAvoidFlaggedRoads })
                     }
                     trackColor={{ false: theme.border, true: theme.warning }}
-                    thumbColor="#FFFFFF"
+                    thumbColor="#F8F1E3"
                   />
                 </View>
               </View>
@@ -788,7 +765,7 @@ export default function FleetSettingsScreen({
                 onPress={resetFleet}
                 style={[styles.resetBtn, { borderColor: theme.danger }]}
               >
-                <Text style={{ color: theme.danger, fontWeight: '800', fontSize: 13 }}>
+                <Text style={{ color: theme.negative, fontWeight: '800', fontSize: 13 }}>
                   Reset Fleet Settings to Defaults
                 </Text>
               </Pressable>
@@ -823,7 +800,7 @@ export default function FleetSettingsScreen({
                           styles.card,
                           {
                             backgroundColor: theme.surface,
-                            borderColor: isActive ? '#6366F1' : theme.border,
+                            borderColor: isActive ? '#A73D09' : theme.border,
                           },
                         ]}
                       >
@@ -841,8 +818,8 @@ export default function FleetSettingsScreen({
                             </Text>
                           </View>
                           {isActive && (
-                            <View style={{ backgroundColor: '#4F46E5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>
+                            <View style={{ backgroundColor: '#A73D09', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
+                              <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 11 }}>
                                 ACTIVE UNIT
                               </Text>
                             </View>
@@ -862,7 +839,7 @@ export default function FleetSettingsScreen({
                               onPress={() => deleteProfile(p.id)}
                               style={[styles.chip, { borderColor: theme.danger }]}
                             >
-                              <Text style={{ color: theme.danger, fontWeight: '800', fontSize: 12 }}>
+                              <Text style={{ color: theme.negative, fontWeight: '800', fontSize: 12 }}>
                                 Remove
                               </Text>
                             </Pressable>
@@ -873,7 +850,7 @@ export default function FleetSettingsScreen({
                   })}
                   <Pressable
                     onPress={() => setEditingRig('new')}
-                    style={[styles.primaryBtn, { backgroundColor: '#4F46E5' }]}
+                    style={[styles.primaryBtn, { backgroundColor: '#A73D09' }]}
                   >
                     <Text style={styles.primaryBtnText}>
                       + Add Fleet Tractor / Trailer Unit
@@ -892,7 +869,7 @@ export default function FleetSettingsScreen({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.sectionEyebrow, { color: theme.info }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.link }]}>
                   FLEET ROSTER ({fleetDrivers.length} DRIVERS)
                 </Text>
                 <View style={styles.row}>
@@ -933,7 +910,7 @@ export default function FleetSettingsScreen({
                   }}
                   style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
                 >
-                  <Text style={styles.primaryBtnText}>+ Add Driver to Fleet</Text>
+                  <Text style={[styles.primaryBtnText,{color:theme.primaryText}]}>+ Add Driver to Fleet</Text>
                 </Pressable>
 
                 {fleetDrivers.map((d) => {
@@ -946,7 +923,7 @@ export default function FleetSettingsScreen({
                         styles.subCard,
                         {
                           backgroundColor: theme.bg,
-                          borderColor: isActive ? '#6366F1' : theme.border,
+                          borderColor: isActive ? '#A73D09' : theme.border,
                         },
                       ]}
                     >
@@ -954,13 +931,13 @@ export default function FleetSettingsScreen({
                         <Text style={{ color: theme.text, fontWeight: '800', fontSize: 14 }}>
                           {d.name} · {d.driverId} · Unit {d.unitNumber}
                         </Text>
-                        <Text style={{ color: isActive ? '#818CF8' : theme.textMuted, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: isActive ? theme.link : theme.textMuted, fontSize: 11, fontWeight: '700' }}>
                           {isActive ? '✓ Active Cab Operator' : 'Tap to switch active driver'}
                         </Text>
                       </View>
                       {fleetDrivers.length > 1 && (
                         <Pressable onPress={() => removeFleetDriver(d.id)} style={{ paddingHorizontal: 8 }}>
-                          <Text style={{ color: theme.danger, fontWeight: '900' }}>✕</Text>
+                          <Text style={{ color: theme.negative, fontWeight: '900' }}>✕</Text>
                         </Pressable>
                       )}
                     </Pressable>
@@ -974,7 +951,7 @@ export default function FleetSettingsScreen({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.sectionEyebrow, { color: theme.success }]}>
+                <Text style={[styles.sectionEyebrow, { color: theme.positive }]}>
                   ASSIGN IN-APP DISPATCH LOAD
                 </Text>
                 <TextInput
@@ -1004,7 +981,7 @@ export default function FleetSettingsScreen({
                   style={[styles.primaryBtn, { backgroundColor: theme.success }]}
                 >
                   {creatingDispatch ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
+                    <ActivityIndicator color="#F8F1E3" size="small" />
                   ) : (
                     <Text style={styles.primaryBtnText}>
                       + Assign Dispatch Route to Unit {fleet.unitNumber || 'T-408'}
@@ -1026,14 +1003,14 @@ export default function FleetSettingsScreen({
                 >
                   <View style={styles.switchRow}>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: disp.completed ? theme.textMuted : theme.success, fontSize: 11, fontWeight: '900' }}>
+                      <Text style={{ color: disp.completed ? theme.textMuted : theme.positive, fontSize: 11, fontWeight: '900' }}>
                         {disp.completed ? '✓ COMPLETED' : `ACTIVE DISPATCH · UNIT ${disp.assignedUnit}`}
                       </Text>
                       <Text style={{ color: theme.text, fontSize: 16, fontWeight: '900' }}>
                         {disp.title}
                       </Text>
-                      <Text style={{ color: theme.info, fontSize: 13, fontWeight: '700' }}>
-                        🎯 {disp.destinationLabel}
+                      <Text style={{ color: theme.link, fontSize: 13, fontWeight: '700' }}>
+                        {disp.destinationLabel}
                       </Text>
                       <Text style={{ color: theme.textMuted, fontSize: 12 }}>
                         {disp.notes}
@@ -1055,7 +1032,7 @@ export default function FleetSettingsScreen({
                         }}
                         style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.primary, minHeight: 42 }]}
                       >
-                        <Text style={styles.primaryBtnText}>🚛 Launch Route</Text>
+                        <Text style={[styles.primaryBtnText,{color:theme.primaryText}]}>Launch Route</Text>
                       </Pressable>
                     )}
                     <Pressable
@@ -1070,7 +1047,7 @@ export default function FleetSettingsScreen({
                       onPress={() => deleteFleetDispatch(disp.id)}
                       style={[styles.chip, { borderColor: theme.danger, justifyContent: 'center' }]}
                     >
-                      <Text style={{ color: theme.danger, fontWeight: '800', fontSize: 12 }}>
+                      <Text style={{ color: theme.negative, fontWeight: '800', fontSize: 12 }}>
                         ✕
                       </Text>
                     </Pressable>
@@ -1080,7 +1057,7 @@ export default function FleetSettingsScreen({
             </>
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
       <AccountAuthModal
         visible={showFleetAuthModal}
         initialTab="FLEET_TRUCK"
@@ -1092,35 +1069,17 @@ export default function FleetSettingsScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    gap: 12,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  subtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  closeBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  closeText: { fontSize: 13, fontWeight: '800' },
   tabsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   tabChip: {
-    paddingHorizontal: 12,
+    flex: 1, alignItems: 'center', justifyContent:'center', minHeight:44,
+    paddingHorizontal: 3,
     paddingVertical: 9,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   content: { padding: 16, gap: 14, paddingBottom: 68 },
   card: {
@@ -1154,7 +1113,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   col: { flex: 1, gap: 5 },
   fieldLabel: { fontSize: 12, fontWeight: '700' },
-  input: {
+  input: { minHeight: 46,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -1167,7 +1126,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
+  chip: { minHeight: 44, justifyContent:'center',
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -1180,7 +1139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  primaryBtnText: { color: '#F8F1E3', fontSize: 14, fontWeight: '900' },
   resetBtn: {
     borderWidth: 1,
     borderRadius: 12,

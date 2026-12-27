@@ -1,9 +1,9 @@
+import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { mapStyles } from '../theme/mapStyle';
 import React, { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   isNativeMapLibreAvailable,
-  OPENFREEMAP_STYLE_DAY,
-  OPENFREEMAP_STYLE_NIGHT,
 } from '../services/nativeMapLibreBridge';
 import { AppTheme, ThemeMode } from '../theme/theme';
 import { FuelStation, LatLng } from '../types/models';
@@ -115,7 +115,7 @@ export default function RouteDieselMapPreview({
     <View style={[styles.wrap, { borderColor: theme.border }]}>
       <Map
         style={styles.map}
-        mapStyle={themeMode === 'night' ? OPENFREEMAP_STYLE_NIGHT : OPENFREEMAP_STYLE_DAY}
+        mapStyle={mapStyles[themeMode]}
         attribution={false}
         logo={false}
         compass={false}
@@ -137,7 +137,7 @@ export default function RouteDieselMapPreview({
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             paint={{
-              'line-color': '#1E3A8A',
+              'line-color': '#1A1A16',
               'line-width': 7,
               'line-opacity': 0.85,
             }}
@@ -147,7 +147,7 @@ export default function RouteDieselMapPreview({
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
             paint={{
-              'line-color': '#38BDF8',
+              'line-color': '#FE6C16',
               'line-width': 4,
             }}
           />
@@ -162,7 +162,7 @@ export default function RouteDieselMapPreview({
           lngLat={[destination.coordinate.longitude, destination.coordinate.latitude]}
         >
           <View style={styles.destPin}>
-            <Text style={styles.pinText}>🏁</Text>
+            <Icon name="flag-checkered" color="#F8F1E3" size={18}/>
           </View>
         </Marker>
 
@@ -179,13 +179,13 @@ export default function RouteDieselMapPreview({
                 style={[
                   styles.stationPin,
                   {
-                    backgroundColor: added ? '#15803D' : '#0F172A',
-                    borderColor: added ? '#4ADE80' : '#38BDF8',
+                    backgroundColor: added ? '#3E613B' : '#1A1A16',
+                    borderColor: added ? '#C9C59D' : '#FE6C16',
                   },
                 ]}
               >
                 <Text style={styles.stationPinText}>
-                  {added ? '✓' : idx + 1} ⛽
+                  {added ? '✓' : idx + 1}
                 </Text>
               </View>
             </Marker>
@@ -195,7 +195,7 @@ export default function RouteDieselMapPreview({
 
       <View style={styles.hintBadge}>
         <Text style={styles.hintText}>
-          Tap a numbered pin on the route to add/remove diesel
+          Tap a pin to add or remove a diesel stop.
         </Text>
       </View>
 
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   wrap: {
     height: 220,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -246,43 +246,42 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#22C55E',
+    backgroundColor: '#3E613B',
     borderWidth: 2.5,
-    borderColor: '#FFFFFF',
+    borderColor: '#F8F1E3',
   },
   destPin: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#A83224',
     borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#F8F1E3',
   },
   stationPin: {
     borderRadius: 10,
-    borderWidth: 2,
+    borderWidth: 1,
     paddingHorizontal: 6,
     paddingVertical: 3,
   },
   stationPinText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 11,
     fontWeight: '900',
   },
-  pinText: {
-    fontSize: 12,
-  },
+
   hintBadge: {
     position: 'absolute',
     left: 8,
+    right: 52,
     bottom: 8,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    backgroundColor: 'rgba(26, 26, 22, 0.88)',
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   hintText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -296,7 +295,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 8,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

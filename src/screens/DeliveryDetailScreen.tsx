@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import DeliveryPhotoGallery from '../components/DeliveryPhotoGallery';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
 import { uploadDeliveryPhoto } from '../services/firebaseService';
 import { searchLocalDeliveryDocks } from '../services/localPoiService';
@@ -102,27 +102,14 @@ export default function DeliveryDetailScreen({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            Delivery Locations
-          </Text>
-          {onClose && (
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          )}
-        </View>
+      <DriverPage theme={theme} title="Delivery locations" icon="package-variant-closed" onClose={onClose}>
 
         {!deliveryId && (
           <View style={styles.searchWrap}>
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search warehouses, cold storage, industrial docks..."
+              placeholder="Search warehouses or docks"
               placeholderTextColor={theme.textMuted}
               style={[
                 styles.searchInput,
@@ -135,7 +122,7 @@ export default function DeliveryDetailScreen({
             />
             {searching && (
               <View style={styles.searchingRow}>
-                <ActivityIndicator color={theme.info} size="small" />
+                <ActivityIndicator color={theme.link} size="small" />
                 <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>
                   Searching local docks & distribution centers...
                 </Text>
@@ -144,7 +131,7 @@ export default function DeliveryDetailScreen({
           </View>
         )}
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
           {items.map((del) => {
             const added = routeStops.some((s) => s.id === del.id);
             return (
@@ -185,11 +172,11 @@ export default function DeliveryDetailScreen({
                     }}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: theme.success },
+                      { flex: 1, backgroundColor: theme.primary },
                     ]}
                   >
-                    <Text style={styles.addBtnText}>
-                      🚛 Route Here (Free)
+                    <Text style={[styles.addBtnText,{color:theme.primaryText}]}>
+                      Route here
                     </Text>
                   </Pressable>
                   <Pressable
@@ -209,7 +196,7 @@ export default function DeliveryDetailScreen({
                     disabled={added}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: added ? theme.success : theme.primary },
+                      { flex: 1, backgroundColor: added ? theme.success : theme.info },
                     ]}
                   >
                     <Text style={styles.addBtnText}>
@@ -217,7 +204,7 @@ export default function DeliveryDetailScreen({
                         ? '✓ Added Stop'
                         : canMultiStop
                           ? '+ Add Stop'
-                          : '+ Add Stop 🔒'}
+                          : 'Add stop · Pro'}
                     </Text>
                   </Pressable>
                 </View>
@@ -225,7 +212,7 @@ export default function DeliveryDetailScreen({
             );
           })}
         </ScrollView>
-      </View>
+      </DriverPage>
       <SubscriptionPaywallModal
         visible={paywallFeature !== null}
         lockedFeature={paywallFeature}
@@ -237,20 +224,8 @@ export default function DeliveryDetailScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
   searchWrap: { paddingHorizontal: 16, paddingTop: 12, gap: 6 },
-  searchInput: {
+  searchInput: { minHeight: 44, justifyContent:'center',
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -260,7 +235,7 @@ const styles = StyleSheet.create({
   },
   searchingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   list: { padding: 16, gap: 14, paddingBottom: 44 },
-  card: { borderRadius: 16, borderWidth: 1.5, padding: 14, gap: 8 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 8 },
   name: { fontSize: 18, fontWeight: '900' },
   meta: { fontSize: 13, fontWeight: '700' },
   notes: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
@@ -271,5 +246,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  addBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '800' },
 });

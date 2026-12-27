@@ -13,7 +13,7 @@
     <key>EXUpdatesURL</key>
     <string>https://u.expo.dev/5eb9c345-f936-4857-a9c4-563ba1a12e29</string>
     <key>EXUpdatesRuntimeVersion</key>
-    <string>1.0.0</string>
+    <string>1.1.1</string>
     <key>EXUpdatesRequestHeaders</key>
     <dict>
       <key>expo-channel-name</key>

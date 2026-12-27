@@ -214,7 +214,7 @@ export default function TruckSpecsForm({
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: theme.textMuted }]}>Height (ft & in)</Text>
         {previewTotalInches !== null && previewTotalInches > 0 && (
-          <Text style={[styles.heightPreview, { color: theme.primary }]}>
+          <Text style={[styles.heightPreview, { color: theme.link }]}>
             {Math.floor(previewTotalInches / 12)}&apos; {previewTotalInches % 12}&quot; ({previewTotalInches} in)
           </Text>
         )}
@@ -247,7 +247,7 @@ export default function TruckSpecsForm({
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: theme.textMuted }]}>Width (ft & in)</Text>
         {previewTotalWidthInches !== null && previewTotalWidthInches > 0 && (
-          <Text style={[styles.heightPreview, { color: theme.primary }]}>
+          <Text style={[styles.heightPreview, { color: theme.link }]}>
             {Math.floor(previewTotalWidthInches / 12)}&apos; {previewTotalWidthInches % 12}&quot; ({previewTotalWidthInches} in)
           </Text>
         )}
@@ -327,7 +327,7 @@ export default function TruckSpecsForm({
             >
               <Text
                 style={{
-                  color: active ? '#FFFFFF' : theme.text,
+                  color: active ? (opt==='None' ? theme.primaryText : '#F8F1E3') : theme.text,
                   fontWeight: '700',
                   fontSize: 12,
                 }}
@@ -361,7 +361,7 @@ export default function TruckSpecsForm({
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : theme.text,
+                      color: active ? (opt==='None' ? theme.primaryText : '#F8F1E3') : theme.text,
                       fontWeight: '800',
                       fontSize: 12,
                     }}
@@ -375,12 +375,12 @@ export default function TruckSpecsForm({
         </>
       )}
 
-      {error && <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>}
+      {error && <Text style={[styles.error, { color: theme.negative }]}>{error}</Text>}
 
       <View style={styles.actions}>
         <Pressable
           onPress={onCancel}
-          style={[styles.btn, { borderColor: theme.border, borderWidth: 1.5 }]}
+          style={[styles.btn, { borderColor: theme.border, borderWidth: 1 }]}
         >
           <Text style={[styles.btnText, { color: theme.text }]}>Cancel</Text>
         </Pressable>
@@ -400,7 +400,7 @@ export default function TruckSpecsForm({
 const styles = StyleSheet.create({
   form: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 16,
     gap: 10,
   },
@@ -420,8 +420,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 12,
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   error: {
     fontSize: 13,

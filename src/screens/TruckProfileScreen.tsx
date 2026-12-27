@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,8 +7,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
-import TruckSpecsForm, { TruckSpecsFormHandle } from '../components/TruckSpecsForm';
+import DriverPage from '../components/DriverPage';
+import TruckSpecsForm from '../components/TruckSpecsForm';
 import { useAppStore } from '../store/useAppStore';
 import { useTruckStore } from '../store/useTruckStore';
 import { getTheme } from '../theme/theme';
@@ -43,56 +43,14 @@ export default function TruckProfileScreen({
     profiles.length === 0 ? 'new' : null,
   );
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-  const formRef = useRef<TruckSpecsFormHandle | null>(null);
-  const isFormOpen = editing !== null || profiles.length === 0;
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Truck Profiles</Text>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            {onOpenFleetSettings && (
-              <Pressable
-                onPress={onOpenFleetSettings}
-                style={[styles.closeBtn, { backgroundColor: '#4F46E5' }]}
-              >
-                <Text style={[styles.closeText, { color: '#FFFFFF' }]}>
-                  🏢 Fleet Settings
-                </Text>
-              </Pressable>
-            )}
-            <Pressable
-              onPress={() => {
-                if (isFormOpen && formRef.current) {
-                  // Auto-save the active form when tapping Done / Save so edits are never lost
-                  formRef.current.submit();
-                  return;
-                }
-                onClose();
-              }}
-              style={[
-                styles.closeBtn,
-                {
-                  backgroundColor: isFormOpen ? theme.primary : theme.surfaceElevated,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.closeText,
-                  { color: isFormOpen ? theme.primaryText : theme.text },
-                ]}
-              >
-                {isFormOpen ? 'Save' : 'Done'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+      <DriverPage theme={theme} title="Truck profiles" icon="truck-outline" onClose={onClose} action={onOpenFleetSettings ? {label:"Fleet",press:onOpenFleetSettings} : undefined}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
           persistentScrollbar
           contentContainerStyle={styles.content}
@@ -104,21 +62,20 @@ export default function TruckProfileScreen({
                   style={[
                     styles.card,
                     {
-                      backgroundColor: '#78350F',
-                      borderColor: '#F59E0B',
+                      backgroundColor: '#2C2C26',
+                      borderColor: '#FFBF32',
                     },
                   ]}
                 >
-                  <Text style={[styles.rigName, { color: '#FFFFFF' }]}>
-                    Enter Your Truck Details
+                  <Text style={[styles.rigName, { color: '#F8F1E3' }]}>
+                    Set up your truck
                   </Text>
-                  <Text style={[styles.specs, { color: '#FEF3C7' }]}>
-                    Add your rig height, weight, width, length, axles, and hazmat class so routing, low-bridge alerts, and fuel canopy checks match your actual truck.
+                  <Text style={[styles.specs, { color: '#F8F1E3' }]}>
+                    Enter the loaded dimensions for routing and clearance alerts.
                   </Text>
                 </View>
               )}
               <TruckSpecsForm
-                formRef={formRef}
                 initialProfile={editing === 'new' || editing === null ? undefined : editing}
                 theme={theme}
                 onCancel={() => {
@@ -147,13 +104,13 @@ export default function TruckProfileScreen({
                   style={[
                     styles.card,
                     {
-                      backgroundColor: '#14532D',
-                      borderColor: '#22C55E',
+                      backgroundColor: '#2C2C26',
+                      borderColor: '#3E613B',
                       paddingVertical: 12,
                     },
                   ]}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                  <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 14 }}>
                     ✓ {savedNotice}
                   </Text>
                 </View>
@@ -210,8 +167,8 @@ export default function TruckProfileScreen({
                           },
                         ]}
                       >
-                        <Text style={[styles.smallBtnText, { color: theme.primary }]}>
-                          ✏️ Edit
+                        <Text style={[styles.smallBtnText, { color: theme.link }]}>
+                          Edit
                         </Text>
                       </Pressable>
                       <Pressable
@@ -222,7 +179,7 @@ export default function TruckProfileScreen({
                         }}
                         style={[styles.smallBtn, { borderColor: theme.danger }]}
                       >
-                        <Text style={[styles.smallBtnText, { color: theme.danger }]}>
+                        <Text style={[styles.smallBtnText, { color: theme.negative }]}>
                           Delete
                         </Text>
                       </Pressable>
@@ -242,38 +199,12 @@ export default function TruckProfileScreen({
             </>
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: MODAL_TOP_PADDING,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '900',
-  },
-  closeBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  closeText: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
   content: {
     padding: 16,
     paddingBottom: 80,
@@ -281,7 +212,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 16,
-    borderWidth: 2,
+    borderWidth: 1,
     padding: 16,
     gap: 8,
   },
@@ -314,11 +245,11 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 6,
   },
-  smallBtn: {
+  smallBtn: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   smallBtnText: {
     fontSize: 14,

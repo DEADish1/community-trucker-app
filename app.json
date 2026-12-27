@@ -31,7 +31,7 @@
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false
       },
-      "runtimeVersion": "1.0.0"
+      "runtimeVersion": "1.1.1"
     },
     "android": {
       "package": "com.communitytrucker.app",

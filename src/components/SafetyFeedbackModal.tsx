@@ -20,10 +20,10 @@ import {
 } from '../types/models';
 
 const VEHICLE_TYPES: { key: TruckRestrictionVehicle; label: string }[] = [
-  { key: 'SEMI_53FT', label: '🚛 Semi / 53ft' },
-  { key: 'BOX_TRUCK', label: '📦 Box Truck' },
-  { key: 'OVERSIZE', label: '🚧 Oversize' },
-  { key: 'ALL_TRUCKS', label: '🚫 All Trucks' },
+  { key: 'SEMI_53FT', label: 'Semi / 53ft' },
+  { key: 'BOX_TRUCK', label: 'Box Truck' },
+  { key: 'OVERSIZE', label: 'Oversize' },
+  { key: 'ALL_TRUCKS', label: 'All Trucks' },
 ];
 
 const ISSUE_TAGS: { tag: SafetyIssueTag; label: string }[] = [
@@ -176,7 +176,7 @@ export default function SafetyFeedbackModal({
           ]}
         >
           <ScrollView
-            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
@@ -184,21 +184,13 @@ export default function SafetyFeedbackModal({
               <>
                 <View style={styles.modalHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.eyebrow, { color: theme.danger }]}>
+                    <Text style={[styles.eyebrow, { color: theme.negative }]}>
                       REPORT BAD ROAD FOR TRUCKS
                     </Text>
                     <Text style={[styles.title, { color: theme.text }]}>
-                      Flag Road / Clearance Hazard
+                      Road or clearance hazard
                     </Text>
                   </View>
-                  <Pressable
-                    onPress={resetAndClose}
-                    style={[styles.topCloseBtn, { backgroundColor: theme.surfaceElevated }]}
-                  >
-                    <Text style={{ color: theme.text, fontWeight: '800', fontSize: 13 }}>
-                      Close
-                    </Text>
-                  </Pressable>
                 </View>
 
                 <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
@@ -239,7 +231,7 @@ export default function SafetyFeedbackModal({
                       >
                         <Text
                           style={{
-                            color: active ? '#FFFFFF' : theme.text,
+                            color: active ? theme.primaryText : theme.text,
                             fontWeight: '800',
                             fontSize: 13,
                           }}
@@ -286,8 +278,8 @@ export default function SafetyFeedbackModal({
                     <View>
                       <Text style={{ color: sliderAccent, fontSize: 22, fontWeight: '900' }}>
                         {hasClearanceLimit
-                          ? `↕ ${formatInchesToFeetInches(clearanceInches)}`
-                          : `No height set (Tap or drag slider)`}
+                          ? `${formatInchesToFeetInches(clearanceInches)}`
+                          : `Set clearance`}
                       </Text>
                       {hasClearanceLimit && (
                         <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '700' }}>
@@ -354,7 +346,7 @@ export default function SafetyFeedbackModal({
                         {
                           left: thumbLeft,
                           backgroundColor: hasClearanceLimit ? sliderAccent : theme.surface,
-                          borderColor: '#FFFFFF',
+                          borderColor: '#F8F1E3',
                         },
                       ]}
                     />
@@ -415,7 +407,7 @@ export default function SafetyFeedbackModal({
                   >
                     <Text
                       style={{
-                        color: active ? '#FFFFFF' : theme.text,
+                        color: active ? '#F8F1E3' : theme.text,
                         fontWeight: '700',
                         fontSize: 13,
                       }}
@@ -433,7 +425,7 @@ export default function SafetyFeedbackModal({
               onPress={handleReportSubmit}
               style={[styles.voteBtn, { backgroundColor: theme.danger }]}
             >
-              <Text style={styles.voteBtnText}>🚫 Report Bad Road (Avoid)</Text>
+              <Text style={styles.voteBtnText}>Report Bad Road (Avoid)</Text>
             </Pressable>
           ) : (
             <View style={styles.voteRow}>
@@ -444,7 +436,7 @@ export default function SafetyFeedbackModal({
                 }}
                 style={[styles.voteBtn, { backgroundColor: theme.success }]}
               >
-                <Text style={styles.voteBtnText}>👍 SAFE</Text>
+                <Text style={styles.voteBtnText}>SAFE</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -453,7 +445,7 @@ export default function SafetyFeedbackModal({
                 }}
                 style={[styles.voteBtn, { backgroundColor: theme.danger }]}
               >
-                <Text style={styles.voteBtnText}>👎 UNSAFE</Text>
+                <Text style={styles.voteBtnText}>UNSAFE</Text>
               </Pressable>
             </View>
           )}
@@ -477,7 +469,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   card: {
-    maxHeight: '86%',
+    maxHeight: '88%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderTopWidth: 2,
@@ -490,11 +482,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-  },
-  topCloseBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
   },
   scrollContent: {
     gap: 10,
@@ -522,7 +509,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   scoreText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 22,
     fontWeight: '900',
   },
@@ -536,8 +523,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: 4,
   },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -554,11 +541,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   sliderCard: {
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 12,
     gap: 10,
   },
@@ -576,7 +563,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -624,7 +611,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   voteRow: {
     flexDirection: 'row',
@@ -638,14 +625,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   voteBtnText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 16,
     fontWeight: '900',
   },
   cancelBtn: {
     minHeight: 48,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

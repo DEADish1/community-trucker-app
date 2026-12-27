@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
 import { computeBearingDegrees, haversineMiles } from '../services/routingService';
 import { useAppStore } from '../store/useAppStore';
@@ -30,19 +30,19 @@ interface ServicesScreenProps {
 
 const TIER_TABS: { key: ServiceTier | 'ALL'; label: string }[] = [
   { key: 'ALL', label: 'All' },
-  { key: 'FREE_BASIC', label: '🆓 Free Basic' },
-  { key: 'FLEET', label: '🏢 Fleet' },
-  { key: 'PAID', label: '💲 Paid' },
+  { key: 'FREE_BASIC', label: 'Free Basic' },
+  { key: 'FLEET', label: 'Fleet' },
+  { key: 'PAID', label: 'Paid' },
 ];
 
 function getTierColor(tier: ServiceTier): string {
   switch (tier) {
     case 'FREE_BASIC':
-      return '#0D9488';
+      return '#A73D09';
     case 'FLEET':
-      return '#6366F1';
+      return '#A73D09';
     case 'PAID':
-      return '#9333EA';
+      return '#A73D09';
   }
 }
 
@@ -140,26 +140,13 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            Truck Services
-          </Text>
-          {onClose && (
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          )}
-        </View>
+      <DriverPage theme={theme} title="Truck services" icon="tools" onClose={onClose}>
 
         <View style={styles.searchWrap}>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search repair shops, truck wash, scales, Comdata, EFS..."
+            placeholder="Search services or networks"
             placeholderTextColor={theme.textMuted}
             style={[
               styles.searchInput,
@@ -202,20 +189,20 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
               >
                 <Text
                   style={{
-                    color: active ? '#FFFFFF' : theme.text,
+                    color: active ? theme.primaryText : theme.text,
                     fontWeight: '800',
                     fontSize: 12,
                   }}
                 >
                   {tab.label}
-                  {lockedTab ? ' 🔒' : ''}
+                  {lockedTab ? ' · Pro' : ''}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
           {visibleServices.length === 0 && (
             <View
               style={[
@@ -246,7 +233,7 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                   styles.card,
                   {
                     backgroundColor: theme.surface,
-                    borderColor: matchesFleetCard ? '#6366F1' : theme.border,
+                    borderColor: matchesFleetCard ? '#A73D09' : theme.border,
                   },
                 ]}
               >
@@ -273,7 +260,7 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                     ]}
                   >
                     <Text style={[styles.metaPillText, { color: theme.text }]}>
-                      📍 {distLabel}
+                      {distLabel}
                     </Text>
                   </View>
                   {svc.open24_7 && (
@@ -283,7 +270,7 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                         { backgroundColor: theme.surfaceElevated, borderColor: theme.border },
                       ]}
                     >
-                      <Text style={[styles.metaPillText, { color: theme.success }]}>
+                      <Text style={[styles.metaPillText, { color: theme.positive }]}>
                         24/7
                       </Text>
                     </View>
@@ -298,7 +285,7 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                 </Text>
 
                 {svc.fleetNetworks && svc.fleetNetworks.length > 0 && (
-                  <Text style={[styles.networks, { color: theme.info }]}>
+                  <Text style={[styles.networks, { color: theme.link }]}>
                     Networks: {svc.fleetNetworks.join(' · ')}
                   </Text>
                 )}
@@ -308,11 +295,11 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                     onPress={() => handleRouteDirect(svc)}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: theme.success },
+                      { flex: 1, backgroundColor: theme.primary },
                     ]}
                   >
-                    <Text style={styles.addBtnText}>
-                      Route Here (Free)
+                    <Text style={[styles.addBtnText,{color:theme.primaryText}]}>
+                      Route here
                     </Text>
                   </Pressable>
                   <Pressable
@@ -320,11 +307,11 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
                     disabled={added}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: added ? theme.success : theme.primary },
+                      { flex: 1, backgroundColor: added ? theme.success : theme.info },
                     ]}
                   >
                     <Text style={styles.addBtnText}>
-                      {added ? '✓ Added Stop' : canMultiStop ? '+ Add Stop' : '+ Add Stop 🔒'}
+                      {added ? '✓ Added Stop' : canMultiStop ? '+ Add Stop' : 'Add stop · Pro'}
                     </Text>
                   </Pressable>
                 </View>
@@ -332,7 +319,7 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
             );
           })}
         </ScrollView>
-      </View>
+      </DriverPage>
       <SubscriptionPaywallModal
         visible={paywallFeature !== null}
         lockedFeature={paywallFeature}
@@ -344,20 +331,8 @@ export default function ServicesScreen({ onClose }: ServicesScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
   searchWrap: { paddingHorizontal: 16, paddingTop: 12 },
-  searchInput: {
+  searchInput: { minHeight: 44, justifyContent:'center',
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -372,19 +347,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
   },
-  tabChip: {
+  tabChip: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   list: { padding: 16, gap: 12 },
-  card: { borderRadius: 16, borderWidth: 1.5, padding: 14, gap: 8 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 8 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
-  name: { fontSize: 17, fontWeight: '800' },
+  name: { flexShrink:1, fontSize: 18, fontWeight: '800' },
   priceBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  priceBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  priceBadgeText: { color: '#F8F1E3', fontSize: 12, fontWeight: '900' },
   notes: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
   metaRow: {
     flexDirection: 'row',
@@ -402,7 +377,7 @@ const styles = StyleSheet.create({
   coordsText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   emptyCard: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 18,
     gap: 6,
     alignItems: 'center',
@@ -416,5 +391,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  addBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '800' },
 });

@@ -23,7 +23,7 @@ import {
   useSubscriptionStore,
 } from '../store/useSubscriptionStore';
 import { AppTheme } from '../theme/theme';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 import SubscriptionPaywallModal from './SubscriptionPaywallModal';
 
 interface CloudSettingsModalProps {
@@ -90,22 +90,11 @@ export default function CloudSettingsModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            Truck Routing & Cloud Sync
-          </Text>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title="Routing & sync" icon="cloud-outline" onClose={onClose}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
           persistentScrollbar
           contentContainerStyle={[styles.content, { paddingBottom: 68 }]}
@@ -123,7 +112,7 @@ export default function CloudSettingsModal({
               • HERE Commercial Truck Routing:{' '}
               <Text
                 style={{
-                  color: isHereRoutingConfigured() ? theme.success : theme.warning,
+                  color: isHereRoutingConfigured() ? theme.positive : theme.link,
                   fontWeight: '900',
                 }}
               >
@@ -134,7 +123,7 @@ export default function CloudSettingsModal({
               • Firebase Cloud Sync:{' '}
               <Text
                 style={{
-                  color: isFirebaseConfigured() ? theme.success : theme.warning,
+                  color: isFirebaseConfigured() ? theme.positive : theme.link,
                   fontWeight: '900',
                 }}
               >
@@ -159,17 +148,17 @@ export default function CloudSettingsModal({
               styles.card,
               {
                 backgroundColor: theme.surface,
-                borderColor: fleet.fleetEnabled && canFleet ? '#6366F1' : theme.border,
+                borderColor: fleet.fleetEnabled && canFleet ? '#A73D09' : theme.border,
               },
             ]}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: '#818CF8', fontSize: 11, fontWeight: '900' }}>
-                  IN-APP FLEET ENGINE
+                <Text style={{ color: theme.link, fontSize: 11, fontWeight: '900' }}>
+                  FLEET
                 </Text>
                 <Text style={{ color: theme.text, fontSize: 16, fontWeight: '900' }}>
-                  🏢 Built-In Fleet Management {!canFleet ? '🔒 FLEET' : ''}
+                  Fleet management{!canFleet ? ' · Fleet Pro' : ''}
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12 }}>
                   {fleet.fleetEnabled && canFleet
@@ -188,8 +177,8 @@ export default function CloudSettingsModal({
                   }
                   updateFleet({ fleetEnabled: nextEnabled });
                 }}
-                trackColor={{ false: theme.border, true: '#6366F1' }}
-                thumbColor="#FFFFFF"
+                trackColor={{ false: theme.border, true: theme.primary }}
+                thumbColor="#F8F1E3"
               />
             </View>
             {onOpenFleetSettings && (
@@ -198,10 +187,10 @@ export default function CloudSettingsModal({
                   onClose();
                   onOpenFleetSettings();
                 }}
-                style={[styles.saveBtn, { backgroundColor: '#4F46E5', marginTop: 4 }]}
+                style={[styles.saveBtn, { backgroundColor: '#A73D09', marginTop: 4 }]}
               >
                 <Text style={styles.saveBtnText}>
-                  🏢 Open In-App Fleet Manager
+                  Open fleet manager
                 </Text>
               </Pressable>
             )}
@@ -215,17 +204,17 @@ export default function CloudSettingsModal({
           >
             <Pressable
               onPress={() => setShowDevKeys((v) => !v)}
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap:12, paddingVertical: 4 }}
             >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-                  DEVELOPER / EXTERNAL API KEYS (OPTIONAL)
+                  EXTERNAL API KEYS
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
-                  Only needed if linking external HERE Truck API or Firebase
+                  Optional for HERE Truck and Firebase.
                 </Text>
               </View>
-              <Text style={{ color: theme.info, fontWeight: '900', fontSize: 14 }}>
+              <Text style={{ color: theme.link, fontWeight: '900', fontSize: 14 }}>
                 {showDevKeys ? '▲ Hide' : '▼ Configure'}
               </Text>
             </Pressable>
@@ -243,7 +232,7 @@ export default function CloudSettingsModal({
                 marginTop: 6,
               }}
             >
-              <Text style={{ color: theme.info, fontWeight: '900', fontSize: 11 }}>
+              <Text style={{ color: theme.link, fontWeight: '900', fontSize: 11 }}>
                 QUICK SETUP GUIDE (OPTIONAL UPGRADE)
               </Text>
               <Text style={{ color: theme.textMuted, fontSize: 11, lineHeight: 16 }}>
@@ -317,7 +306,7 @@ export default function CloudSettingsModal({
             />
 
             {statusMsg && (
-              <Text style={{ color: theme.success, fontWeight: '800', fontSize: 13 }}>
+              <Text style={{ color: theme.positive, fontWeight: '800', fontSize: 13 }}>
                 ✓ {statusMsg}
               </Text>
             )}
@@ -326,7 +315,7 @@ export default function CloudSettingsModal({
               onPress={() => void handleSave()}
               style={[styles.saveBtn, { backgroundColor: theme.primary }]}
             >
-              <Text style={styles.saveBtnText}>Save & Connect Cloud Sync</Text>
+              <Text style={[styles.saveBtnText,{color:theme.primaryText}]}>Save & Connect Cloud Sync</Text>
             </Pressable>
               </>
             )}
@@ -350,20 +339,20 @@ export default function CloudSettingsModal({
               ]}
             >
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: theme.info, fontWeight: '900', fontSize: 15 }}>
-                  💬 App Feedback & Bug Report
+                <Text style={{ color: theme.link, fontWeight: '900', fontSize: 15 }}>
+                  App Feedback & Bug Report
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12 }}>
                   Share feature ideas, route fixes, or report issues
                 </Text>
               </View>
-              <Text style={{ color: theme.info, fontWeight: '900', fontSize: 16 }}>
+              <Text style={{ color: theme.link, fontWeight: '900', fontSize: 16 }}>
                 ›
               </Text>
             </Pressable>
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
       <SubscriptionPaywallModal
         visible={showFleetPaywall}
         lockedFeature="FLEET_MANAGEMENT"
@@ -376,22 +365,10 @@ export default function CloudSettingsModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 20, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
   content: { padding: 16, gap: 14 },
   card: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 14,
     gap: 10,
   },
@@ -401,8 +378,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   statusLine: { fontSize: 14, fontWeight: '700' },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -416,5 +393,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 6,
   },
-  saveBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  saveBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '900' },
 });

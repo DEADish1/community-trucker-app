@@ -12,7 +12,7 @@ import {
 import { useAppStore } from '../store/useAppStore';
 import { AppTheme } from '../theme/theme';
 import { DeliveryLocation, LatLng } from '../types/models';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 interface LoadingZoneModalProps {
   visible: boolean;
@@ -110,30 +110,11 @@ export default function LoadingZoneModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {initialLocation ? 'Edit Loading Zone' : 'Add Loading Zone / Dock'}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable
-              onPress={onClose}
-              style={[styles.headerBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.headerBtnText, { color: theme.text }]}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleSave}
-              style={[styles.headerBtn, { backgroundColor: theme.primary }]}
-            >
-              <Text style={[styles.headerBtnText, { color: theme.primaryText }]}>Save</Text>
-            </Pressable>
-          </View>
-        </View>
+      <DriverPage theme={theme} title={initialLocation ? 'Edit dock' : 'Add a dock'} icon="truck-delivery-outline" onClose={onClose} action={{label:"Save",press:handleSave}}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
           <Text style={[styles.label, { color: theme.textMuted }]}>Facility / Location Name</Text>
@@ -168,8 +149,8 @@ export default function LoadingZoneModal({
                 onPress={() => setEntranceCoord(currentLocation)}
                 style={[styles.pinBtn, { borderColor: theme.primary, backgroundColor: theme.surface }]}
               >
-                <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 12 }}>
-                  🚛 Set Truck Entrance Here
+                <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
+                  Set Truck Entrance Here
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 10 }}>
                   {entranceCoord.latitude.toFixed(4)}, {entranceCoord.longitude.toFixed(4)}
@@ -179,8 +160,8 @@ export default function LoadingZoneModal({
                 onPress={() => setDockCoord(currentLocation)}
                 style={[styles.pinBtn, { borderColor: theme.success, backgroundColor: theme.surface }]}
               >
-                <Text style={{ color: theme.success, fontWeight: '800', fontSize: 12 }}>
-                  🏭 Mark Dock Spot Here
+                <Text style={{ color: theme.positive, fontWeight: '800', fontSize: 12 }}>
+                  Mark Dock Spot Here
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 10 }}>
                   {dockCoord
@@ -281,7 +262,7 @@ export default function LoadingZoneModal({
                     >
                       <Text
                         style={{
-                          color: active ? '#FFFFFF' : theme.text,
+                          color: active ? '#F8F1E3' : theme.text,
                           fontWeight: '800',
                           fontSize: 13,
                         }}
@@ -296,7 +277,7 @@ export default function LoadingZoneModal({
           </View>
 
           {error && (
-            <Text style={{ color: theme.danger, fontSize: 13, fontWeight: '700' }}>
+            <Text style={{ color: theme.negative, fontSize: 13, fontWeight: '700' }}>
               {error}
             </Text>
           )}
@@ -310,25 +291,12 @@ export default function LoadingZoneModal({
             </Text>
           </Pressable>
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  title: { fontSize: 18, fontWeight: '900', flex: 1 },
-  headerBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  headerBtnText: { fontSize: 14, fontWeight: '800' },
   content: { padding: 16, paddingBottom: 80, gap: 10 },
   label: {
     fontSize: 11,
@@ -337,8 +305,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     marginTop: 4,
   },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -346,7 +314,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   card: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 12,
     padding: 12,
     gap: 8,
@@ -355,7 +323,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   pinBtn: {
     flex: 1,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 10,
     padding: 10,
     gap: 2,
@@ -363,7 +331,7 @@ const styles = StyleSheet.create({
   },
   toggleBtn: {
     flex: 1,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 10,
     paddingVertical: 11,
     alignItems: 'center',

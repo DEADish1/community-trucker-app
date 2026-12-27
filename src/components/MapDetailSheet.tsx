@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stationPrice, priceSourceLabel } from '../services/stationPriceService';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
@@ -57,6 +58,7 @@ export default function MapDetailSheet({
   theme,
   onClose,
 }: MapDetailSheetProps) {
+  const insets = useSafeAreaInsets();
   const addRouteStop = useAppStore((s) => s.addRouteStop);
   const setRouteStops = useAppStore((s) => s.setRouteStops);
   const setDestination = useAppStore((s) => s.setDestination);
@@ -306,13 +308,14 @@ export default function MapDetailSheet({
     <View
       style={[
         styles.sheet,
+        { paddingBottom:insets.bottom+12, paddingHorizontal:16+Math.max(insets.left,insets.right) },
         { backgroundColor: theme.surface, borderColor: theme.border },
       ]}
     >
-      <View style={styles.handle} />
+
 
       <ScrollView
-        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
@@ -320,7 +323,7 @@ export default function MapDetailSheet({
           <>
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={[styles.eyebrow, { color: theme.info }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   {selected.item.brand.toUpperCase()} ·{' '}
                   {selected.item.truckerRating > 0
                     ? `★ ${selected.item.truckerRating.toFixed(1)}`
@@ -343,28 +346,28 @@ export default function MapDetailSheet({
                   },
                 ]}
               >
-                <Text style={styles.statusText}>
+                <Text style={[styles.statusText,selected.item.parkingStatus==='FILLING_UP' && {color:theme.primaryText}]}>
                   PARKING: {selected.item.parkingStatus.replace('_', ' ')}
                 </Text>
               </View>
             </View>
 
             <View style={styles.priceRow}>
-              <View style={[styles.priceBox, { backgroundColor: '#450A0A', borderColor: '#EF4444' }]}>
-                <Text style={[styles.priceLabel, { color: '#FCA5A5' }]}>GAS{!stationPrice(selected.item, 'gas') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
-                <Text style={[styles.priceVal, { color: '#EF4444' }]}>
+              <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+                <Text style={[styles.priceLabel, { color: theme.textMuted }]}>GAS{!stationPrice(selected.item, 'gas') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
+                <Text style={[styles.priceVal, { color: theme.text }]}>
                   {formatFuelPrice(stationPrice(selected.item, 'gas') ?? selected.item.areaAverage?.gas)}
                 </Text>
               </View>
-              <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#22C55E' }]}>
-                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DIESEL{!stationPrice(selected.item, 'diesel') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
-                <Text style={[styles.priceVal, { color: '#22C55E' }]}>
+              <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+                <Text style={[styles.priceLabel, { color: theme.textMuted }]}>DIESEL{!stationPrice(selected.item, 'diesel') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
+                <Text style={[styles.priceVal, { color: theme.text }]}>
                   {formatFuelPrice(stationPrice(selected.item, 'diesel') ?? selected.item.areaAverage?.diesel)}
                 </Text>
               </View>
-              <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#16A34A' }]}>
-                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DSL CREDIT</Text>
-                <Text style={[styles.priceVal, { color: '#4ADE80' }]}>
+              <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
+                <Text style={[styles.priceLabel, { color: theme.textMuted }]}>DIESEL CREDIT</Text>
+                <Text style={[styles.priceVal, { color: theme.text }]}>
                   {selected.item.dieselPriceCredit > 0
                     ? `$${selected.item.dieselPriceCredit.toFixed(2)}`
                     : '--'}
@@ -372,7 +375,7 @@ export default function MapDetailSheet({
               </View>
               <View style={[styles.priceBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
                 <Text style={[styles.priceLabel, { color: theme.textMuted }]}>DEF</Text>
-                <Text style={[styles.priceVal, { color: theme.info }]}>
+                <Text style={[styles.priceVal, { color: theme.link }]}>
                   {selected.item.defPrice > 0
                     ? `$${selected.item.defPrice.toFixed(2)}`
                     : '--'}
@@ -398,12 +401,12 @@ export default function MapDetailSheet({
                 }}
               >
                 <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', flex: 1 }}>
-                  🇺🇸 {eiaBenchmark.regionLabel} Avg (EIA wk {eiaBenchmark.period || 'latest'})
+                  {eiaBenchmark.regionLabel} Avg (EIA wk {eiaBenchmark.period || 'latest'})
                 </Text>
                 <Text style={{ fontSize: 11, fontWeight: '900' }}>
-                  <Text style={{ color: '#EF4444' }}>GAS {formatFuelPrice(eiaBenchmark.gasAvg)}</Text>
+                  <Text style={{ color: theme.negative }}>GAS {formatFuelPrice(eiaBenchmark.gasAvg)}</Text>
                   <Text style={{ color: theme.textMuted }}> · </Text>
-                  <Text style={{ color: '#22C55E' }}>DSL {formatFuelPrice(eiaBenchmark.dieselAvg)}</Text>
+                  <Text style={{ color: theme.positive }}>DSL {formatFuelPrice(eiaBenchmark.dieselAvg)}</Text>
                 </Text>
               </View>
             ) : (eiaLoading || eiaError) ? (
@@ -448,17 +451,17 @@ export default function MapDetailSheet({
                         fontWeight: '900',
                         color:
                           selected.item.canopyHeightInches <= activeRigHeightInches
-                            ? theme.danger
-                            : theme.success,
+                            ? theme.negative
+                            : theme.positive,
                       }}
                     >
-                      ↕ {formatInchesToFeetInches(selected.item.canopyHeightInches)}
+                      {formatInchesToFeetInches(selected.item.canopyHeightInches)}
                       {selected.item.canopyHeightInches <= activeRigHeightInches
-                        ? ` ⚠️ Low for ${formatInchesToFeetInches(activeRigHeightInches)}`
+                        ? ` Low for ${formatInchesToFeetInches(activeRigHeightInches)}`
                         : ` ✓ Clears ${formatInchesToFeetInches(activeRigHeightInches)}`}
                     </Text>
                   ) : (
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: theme.warning }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: theme.link }}>
                       Unverified canopy height
                     </Text>
                   )}
@@ -480,7 +483,7 @@ export default function MapDetailSheet({
                   }}
                   style={[styles.tag, { backgroundColor: theme.surface, borderColor: theme.border }]}
                 >
-                  <Text style={[styles.tagText, { color: theme.info }]}>
+                  <Text style={[styles.tagText, { color: theme.link }]}>
                     {editingCanopy
                       ? 'Close'
                       : selected.item.canopyHeightInches
@@ -498,7 +501,7 @@ export default function MapDetailSheet({
                     { backgroundColor: theme.surface, borderColor: theme.success, marginTop: 6 },
                   ]}
                 >
-                  <Text style={[styles.updateLinkText, { color: theme.success }]}>
+                  <Text style={[styles.updateLinkText, { color: theme.positive }]}>
                     ✓ Confirm Canopy Height ({formatInchesToFeetInches(selected.item.canopyHeightInches)})
                   </Text>
                 </Pressable>
@@ -544,7 +547,7 @@ export default function MapDetailSheet({
                         { backgroundColor: theme.success, borderColor: theme.success, minHeight: 42 },
                       ]}
                     >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                      <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
                         Save
                       </Text>
                     </Pressable>
@@ -564,24 +567,24 @@ export default function MapDetailSheet({
                     onChangeText={setGasInput}
                     keyboardType="decimal-pad"
                     placeholder="Gas"
-                    placeholderTextColor="#FCA5A5"
-                    style={[styles.priceInput, { color: '#EF4444', borderColor: '#EF4444', backgroundColor: theme.surface }]}
+                    placeholderTextColor="#FFBF32"
+                    style={[styles.priceInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface }]}
                   />
                   <TextInput
                     value={cashInput}
                     onChangeText={setCashInput}
                     keyboardType="decimal-pad"
                     placeholder="Dsl Cash"
-                    placeholderTextColor="#86EFAC"
-                    style={[styles.priceInput, { color: '#22C55E', borderColor: '#22C55E', backgroundColor: theme.surface }]}
+                    placeholderTextColor="#C9C59D"
+                    style={[styles.priceInput, { color: theme.positive, borderColor: theme.positive, backgroundColor: theme.surface }]}
                   />
                   <TextInput
                     value={creditInput}
                     onChangeText={setCreditInput}
                     keyboardType="decimal-pad"
                     placeholder="Dsl Cred"
-                    placeholderTextColor="#86EFAC"
-                    style={[styles.priceInput, { color: '#4ADE80', borderColor: '#16A34A', backgroundColor: theme.surface }]}
+                    placeholderTextColor="#C9C59D"
+                    style={[styles.priceInput, { color: theme.positive, borderColor: theme.positive, backgroundColor: theme.surface }]}
                   />
                   <TextInput
                     value={defInput}
@@ -610,7 +613,7 @@ export default function MapDetailSheet({
                       <Text
                         style={[
                           styles.tagText,
-                          { color: parkingInput === status ? '#FFFFFF' : theme.text },
+                          { color: parkingInput === status ? theme.primaryText : theme.text },
                         ]}
                       >
                         {status.replace('_', ' ')}
@@ -629,7 +632,7 @@ export default function MapDetailSheet({
                     onPress={() => saveFuelEditor(selected.item)}
                     style={[styles.primaryBtn, { backgroundColor: theme.success }]}
                   >
-                    <Text style={[styles.primaryBtnText, { color: '#FFFFFF' }]}>
+                    <Text style={[styles.primaryBtnText, { color: '#F8F1E3' }]}>
                       Save Update
                     </Text>
                   </Pressable>
@@ -640,7 +643,7 @@ export default function MapDetailSheet({
                 onPress={() => openFuelEditor(selected.item)}
                 style={[styles.updateLinkBtn, { borderColor: theme.border }]}
               >
-                <Text style={[styles.updateLinkText, { color: theme.info }]}>
+                <Text style={[styles.updateLinkText, { color: theme.link }]}>
                   Update Gas / Diesel / DEF Price & Parking
                 </Text>
               </Pressable>
@@ -671,7 +674,7 @@ export default function MapDetailSheet({
           <>
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={[styles.eyebrow, { color: theme.warning }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   {(() => {
                     const rev = getReviewSummary(selected.item.id, reviews);
                     const ratingText =
@@ -686,7 +689,7 @@ export default function MapDetailSheet({
                 </Text>
               </View>
               <View style={[styles.statusBadge, { backgroundColor: theme.primary }]}>
-                <Text style={styles.statusText}>
+                <Text style={[styles.statusText,{color:theme.primaryText}]}>
                   {selected.item.truckAccess.replace(/_/g, ' ')}
                 </Text>
               </View>
@@ -713,7 +716,7 @@ export default function MapDetailSheet({
           <>
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={[styles.eyebrow, { color: theme.info }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   DELIVERY DOCK · AVG WAIT {selected.item.avgWaitMinutes} MIN
                 </Text>
                 <Text style={[styles.title, { color: theme.text }]}>
@@ -741,7 +744,7 @@ export default function MapDetailSheet({
 
             {selected.item.dockNumbers && (
               <View style={[styles.notesBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.primary }]}>
-                <Text style={[styles.notesLabel, { color: theme.primary }]}>
+                <Text style={[styles.notesLabel, { color: theme.link }]}>
                   DOCK DOORS / BAYS
                 </Text>
                 <Text style={[styles.notesText, { color: theme.text }]}>
@@ -752,7 +755,7 @@ export default function MapDetailSheet({
 
             {selected.item.lotEntryDirections && (
               <View style={[styles.notesBox, { backgroundColor: theme.surfaceElevated, borderColor: theme.success }]}>
-                <Text style={[styles.notesLabel, { color: theme.success }]}>
+                <Text style={[styles.notesLabel, { color: theme.positive }]}>
                   DIRECTIONS WHEN ENTERING LOT
                 </Text>
                 <Text style={[styles.notesText, { color: theme.text }]}>
@@ -764,7 +767,7 @@ export default function MapDetailSheet({
             {typeof selected.item.dockLat === 'number' &&
               typeof selected.item.dockLng === 'number' && (
                 <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-                  🏭 Dock Pin: {selected.item.dockLat.toFixed(4)}, {selected.item.dockLng.toFixed(4)}
+                  Dock Pin: {selected.item.dockLat.toFixed(4)}, {selected.item.dockLng.toFixed(4)}
                 </Text>
               )}
 
@@ -780,7 +783,7 @@ export default function MapDetailSheet({
             <Pressable
               onPress={() => setEditingDock(true)}
               style={{
-                borderWidth: 1.5,
+                borderWidth: 1,
                 borderColor: theme.primary,
                 backgroundColor: theme.surfaceElevated,
                 borderRadius: 10,
@@ -789,8 +792,8 @@ export default function MapDetailSheet({
                 marginBottom: 8,
               }}
             >
-              <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 13 }}>
-                ✏️ Edit Dock &amp; Lot Directions
+              <Text style={{ color: theme.link, fontWeight: '900', fontSize: 13 }}>
+                Edit Dock &amp; Lot Directions
               </Text>
             </Pressable>
 
@@ -815,7 +818,7 @@ export default function MapDetailSheet({
           <>
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={[styles.eyebrow, { color: theme.warning }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   COMMUNITY HAZARD · EXPIRES IN {getMinutesRemaining(selected.item.expiresAt)} MIN
                 </Text>
                 <Text style={[styles.title, { color: theme.text }]}>
@@ -835,7 +838,7 @@ export default function MapDetailSheet({
           <>
             <View style={styles.headerRow}>
               <View style={styles.titleBlock}>
-                <Text style={[styles.eyebrow, { color: theme.info }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   {selected.item.tier.replace('_', ' ')} · {selected.item.category.replace('_', ' ')}
                 </Text>
                 <Text style={[styles.title, { color: theme.text }]}>
@@ -848,10 +851,10 @@ export default function MapDetailSheet({
                   {
                     backgroundColor:
                       selected.item.tier === 'FREE_BASIC'
-                        ? '#0D9488'
+                        ? '#A73D09'
                         : selected.item.tier === 'FLEET'
-                          ? '#6366F1'
-                          : '#9333EA',
+                          ? '#A73D09'
+                          : '#A73D09',
                   },
                 ]}
               >
@@ -894,7 +897,7 @@ export default function MapDetailSheet({
             onPress={() => upvoteHazard(selected.item.id)}
             style={[styles.primaryBtn, { backgroundColor: theme.warning }]}
           >
-            <Text style={[styles.primaryBtnText, { color: '#0F172A' }]}>
+            <Text style={[styles.primaryBtnText, { color: '#1A1A16' }]}>
               Still There (+1)
             </Text>
           </Pressable>
@@ -904,11 +907,11 @@ export default function MapDetailSheet({
               onPress={handleRouteDirect}
               style={[
                 styles.primaryBtn,
-                { backgroundColor: theme.success },
+                { backgroundColor: theme.primary },
               ]}
             >
-              <Text style={[styles.primaryBtnText, { color: '#FFFFFF', fontSize: 13 }]}>
-                Route (Free)
+              <Text style={[styles.primaryBtnText, { color: theme.primaryText, fontSize: 14 }]}>
+                Route here
               </Text>
             </Pressable>
             <Pressable
@@ -916,11 +919,11 @@ export default function MapDetailSheet({
               disabled={isAdded}
               style={[
                 styles.primaryBtn,
-                { backgroundColor: isAdded ? theme.success : theme.primary },
+                { backgroundColor: isAdded ? theme.success : theme.info },
               ]}
             >
-              <Text style={[styles.primaryBtnText, { color: '#FFFFFF', fontSize: 13 }]}>
-                {isAdded ? '✓ Added' : canMultiStop ? '+ Add Stop' : '+ Stop 🔒'}
+              <Text style={[styles.primaryBtnText, { color: '#F8F1E3', fontSize: 13 }]}>
+                {isAdded ? '✓ Added' : canMultiStop ? '+ Add Stop' : 'Add stop · Pro'}
               </Text>
             </Pressable>
           </View>
@@ -942,26 +945,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: '52%',
+    maxHeight: '75%',
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderTopWidth: 2,
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 56,
+    paddingTop: 18,
     shadowColor: '#000',
     shadowOpacity: 0.35,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: -4 },
     elevation: 16,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#64748B',
-    marginBottom: 12,
   },
   content: {
     gap: 12,
@@ -998,16 +992,17 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#F8F1E3',
   },
   priceRow: {
+    flexWrap:'wrap',
     flexDirection: 'row',
     gap: 10,
   },
   priceBox: {
-    flex: 1,
+    flexGrow:1, flexBasis:'45%',
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 10,
     alignItems: 'center',
   },
@@ -1036,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   notesBox: {
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 12,
     gap: 4,
   },
@@ -1058,7 +1053,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 18,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1079,7 +1074,7 @@ const styles = StyleSheet.create({
   },
   priceInput: {
     flex: 1,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -1088,7 +1083,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   updateLinkBtn: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',

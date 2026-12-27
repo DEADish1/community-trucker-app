@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import {
   convertMilesToDisplay,
   getDistanceUnitLabel,
@@ -192,38 +192,14 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              Mileage Logger & IFTA
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-              Live GPS odometer, state mileage & diesel receipts
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable
-              onPress={() => void handleExportCsv()}
-              style={[styles.closeBtn, { backgroundColor: theme.info }]}
-            >
-              <Text style={[styles.closeText, { color: '#FFFFFF' }]}>📤 Export CSV</Text>
-            </Pressable>
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          </View>
-        </View>
+      <DriverPage theme={theme} title="IFTA log" icon="book-open-outline" onClose={onClose} action={{label:"Export CSV",press:handleExportCsv}}>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {/* Summary Stats */}
           <View style={styles.statsRow}>
             <View style={[styles.statBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <Text style={[styles.statLabel, { color: theme.textMuted }]}>TOTAL ({distUnit.toUpperCase()})</Text>
-              <Text style={[styles.statVal, { color: theme.info }]}>
+              <Text style={[styles.statVal, { color: theme.link }]}>
                 {convertMilesToDisplay(summary.totalMiles, unitMode, 1).toFixed(1)}
               </Text>
             </View>
@@ -235,7 +211,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
             </View>
             <View style={[styles.statBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <Text style={[styles.statLabel, { color: theme.textMuted }]}>DIESEL GAL</Text>
-              <Text style={[styles.statVal, { color: theme.success }]}>
+              <Text style={[styles.statVal, { color: theme.positive }]}>
                 {summary.totalGallons.toFixed(1)}
               </Text>
             </View>
@@ -262,7 +238,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 <Text
                   style={[
                     styles.sectionEyebrow,
-                    { color: liveTracker.active ? theme.success : theme.info },
+                    { color: liveTracker.active ? theme.positive : theme.link },
                   ]}
                 >
                   {liveTracker.active
@@ -281,9 +257,9 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                       setOdoDraftText(odometerMiles > 0 ? String(odometerMiles) : '');
                       setEditingOdo((v) => !v);
                     }}
-                    style={[styles.chipBtn, { borderColor: theme.info, paddingHorizontal: 7, paddingVertical: 2 }]}
+                    style={[styles.chipBtn, { borderColor: theme.info, paddingHorizontal: 10, paddingVertical: 8, minHeight: 40, justifyContent:'center' }]}
                   >
-                    <Text style={{ color: theme.info, fontWeight: '800', fontSize: 10 }}>
+                    <Text style={{ color: theme.link, fontWeight: '800', fontSize: 13 }}>
                       {editingOdo ? 'Cancel' : 'Edit Odo'}
                     </Text>
                   </Pressable>
@@ -305,19 +281,19 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 style={[
                   styles.chipBtn,
                   {
-                    backgroundColor: liveLoaded ? '#064E3B' : theme.surfaceElevated,
+                    backgroundColor: liveLoaded ? '#2C2C26' : theme.surfaceElevated,
                     borderColor: liveLoaded ? theme.success : theme.border,
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: liveLoaded ? '#6EE7B7' : theme.textMuted,
+                    color: liveLoaded ? '#C9C59D' : theme.textMuted,
                     fontWeight: '900',
                     fontSize: 12,
                   }}
                 >
-                  {liveLoaded ? '📦 Loaded' : '🚛 Deadhead'}
+                  {liveLoaded ? 'Loaded' : 'Deadhead'}
                 </Text>
               </Pressable>
             </View>
@@ -344,7 +320,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                   }}
                   style={[styles.addBtn, { backgroundColor: theme.info }]}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>
+                  <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>
                     Set Odo
                   </Text>
                 </Pressable>
@@ -383,8 +359,8 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                   }
                   style={[styles.addBtn, { flex: 1, backgroundColor: theme.success }]}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                    {liveTracker.accumulatedMiles > 0 ? '▶ Resume GPS' : '▶ Start GPS Mileage'}
+                  <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
+                    {liveTracker.accumulatedMiles > 0 ? 'Resume GPS' : 'Start GPS'}
                   </Text>
                 </Pressable>
               ) : (
@@ -392,7 +368,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                   onPress={pauseLiveMileageTracker}
                   style={[styles.addBtn, { flex: 1, backgroundColor: theme.warning }]}
                 >
-                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 13 }}>
+                  <Text style={{ color: '#1A1A16', fontWeight: '900', fontSize: 13 }}>
                     ⏸ Pause
                   </Text>
                 </Pressable>
@@ -409,8 +385,8 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 }}
                 style={[styles.addBtn, { flex: 1, backgroundColor: theme.primary }]}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                  💾 Save Trip
+                <Text style={{ color: theme.primaryText, fontWeight: '900', fontSize: 13 }}>
+                  Save Trip
                 </Text>
               </Pressable>
 
@@ -419,7 +395,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                   onPress={resetLiveMileageTracker}
                   style={[styles.addBtn, { backgroundColor: theme.surfaceElevated }]}
                 >
-                  <Text style={{ color: theme.danger, fontWeight: '900', fontSize: 13 }}>
+                  <Text style={{ color: theme.negative, fontWeight: '900', fontSize: 13 }}>
                     Reset
                   </Text>
                 </Pressable>
@@ -430,7 +406,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
           {/* Manual / Odometer Mileage Entry */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.cardRow}>
-              <Text style={[styles.sectionEyebrow, { color: theme.info, flex: 1 }]}>
+              <Text style={[styles.sectionEyebrow, { color: theme.link, flex: 1 }]}>
                 LOG MILEAGE (MANUAL / ODOMETER)
               </Text>
               <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -450,7 +426,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                     >
                       <Text
                         style={{
-                          color: active ? '#FFFFFF' : theme.textMuted,
+                          color: active ? theme.primaryText : theme.textMuted,
                           fontWeight: '800',
                           fontSize: 11,
                         }}
@@ -467,7 +443,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
               <TextInput
                 value={mileageLabel}
                 onChangeText={setMileageLabel}
-                placeholder="Load # or route (e.g., Boston -> Albany)"
+                placeholder="Load number or route"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.input, { flex: 2, color: theme.text, backgroundColor: theme.bg, borderColor: theme.border }]}
               />
@@ -487,7 +463,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 <TextInput
                   value={directMilesText}
                   onChangeText={setDirectMilesText}
-                  placeholder="Miles driven (e.g., 142.5)"
+                  placeholder="Miles driven"
                   placeholderTextColor={theme.textMuted}
                   keyboardType="decimal-pad"
                   style={[styles.input, { flex: 1.4, color: theme.text, backgroundColor: theme.bg, borderColor: theme.border }]}
@@ -518,7 +494,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 style={[
                   styles.chipBtn,
                   {
-                    backgroundColor: manualLoaded ? '#064E3B' : theme.bg,
+                    backgroundColor: manualLoaded ? '#2C2C26' : theme.bg,
                     borderColor: manualLoaded ? theme.success : theme.border,
                     paddingVertical: 10,
                   },
@@ -526,7 +502,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
               >
                 <Text
                   style={{
-                    color: manualLoaded ? '#6EE7B7' : theme.textMuted,
+                    color: manualLoaded ? '#C9C59D' : theme.textMuted,
                     fontWeight: '800',
                     fontSize: 12,
                   }}
@@ -539,14 +515,14 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 onPress={handleSaveManualMileage}
                 style={[styles.addBtn, { backgroundColor: theme.info }]}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
                   + Log
                 </Text>
               </Pressable>
             </View>
 
             {mileageFeedback && (
-              <Text style={{ color: theme.success, fontSize: 12, fontWeight: '800' }}>
+              <Text style={{ color: theme.positive, fontSize: 12, fontWeight: '800' }}>
                 {mileageFeedback}
               </Text>
             )}
@@ -596,7 +572,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 <View style={styles.cardRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: theme.text, fontWeight: '900', fontSize: 15 }}>
-                      📏 {m.label} ({m.stateCode})
+                      {m.label} ({m.stateCode})
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
                       {m.source === 'GPS_TRACKER'
@@ -608,11 +584,11 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                       {new Date(m.timestamp).toLocaleDateString()}
                     </Text>
                   </View>
-                  <Text style={{ color: theme.info, fontWeight: '900', fontSize: 16 }}>
+                  <Text style={{ color: theme.link, fontWeight: '900', fontSize: 16 }}>
                     {m.miles.toFixed(1)} mi
                   </Text>
                   <Pressable onPress={() => deleteMileageEntry(m.id)} style={{ paddingHorizontal: 8 }}>
-                    <Text style={{ color: theme.danger, fontWeight: '900' }}>✕</Text>
+                    <Text style={{ color: theme.negative, fontWeight: '900' }}>✕</Text>
                   </Pressable>
                 </View>
               </View>
@@ -621,7 +597,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
 
           {/* Fuel Receipt Logger */}
           <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.sectionEyebrow, { color: theme.success }]}>
+            <Text style={[styles.sectionEyebrow, { color: theme.positive }]}>
               LOG FUEL RECEIPT (IFTA)
             </Text>
             <View style={styles.row}>
@@ -663,7 +639,7 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 onPress={handleLogFuel}
                 style={[styles.addBtn, { backgroundColor: theme.primary }]}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                <Text style={{ color: theme.primaryText, fontWeight: '900', fontSize: 13 }}>
                   + Save Fuel
                 </Text>
               </Pressable>
@@ -686,17 +662,17 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 <View style={styles.cardRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: theme.text, fontWeight: '900', fontSize: 15 }}>
-                      ⛽ {f.stationName} ({f.stateCode})
+                      {f.stationName} ({f.stateCode})
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
                       {f.gallons.toFixed(1)} gal @ ${f.pricePerGallon.toFixed(3)} · {new Date(f.timestamp).toLocaleDateString()}
                     </Text>
                   </View>
-                  <Text style={{ color: theme.success, fontWeight: '900', fontSize: 16 }}>
+                  <Text style={{ color: theme.positive, fontWeight: '900', fontSize: 16 }}>
                     ${f.totalUsd.toFixed(2)}
                   </Text>
                   <Pressable onPress={() => deleteFuelEntry(f.id)} style={{ paddingHorizontal: 8 }}>
-                    <Text style={{ color: theme.danger, fontWeight: '900' }}>✕</Text>
+                    <Text style={{ color: theme.negative, fontWeight: '900' }}>✕</Text>
                   </Pressable>
                 </View>
               </View>
@@ -719,13 +695,13 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
                 <View style={styles.cardRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: theme.text, fontWeight: '900', fontSize: 15 }}>
-                      🎯 {t.destinationLabel}
+                      {t.destinationLabel}
                     </Text>
                     <Text style={{ color: theme.textMuted, fontSize: 12, marginTop: 2 }}>
                       {t.truckName} · {new Date(t.completedAt).toLocaleDateString()}
                     </Text>
                   </View>
-                  <Text style={{ color: theme.info, fontWeight: '900', fontSize: 15 }}>
+                  <Text style={{ color: theme.link, fontWeight: '900', fontSize: 15 }}>
                     {t.distanceMiles.toFixed(1)} mi
                   </Text>
                 </View>
@@ -733,27 +709,12 @@ export default function TripLogScreen({ onClose }: TripLogScreenProps) {
             ))
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  title: { fontSize: 22, fontWeight: '900' },
-  subtitle: { fontSize: 12, fontWeight: '600', marginTop: 2 },
-  closeBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 13, fontWeight: '900' },
   content: { padding: 16, gap: 12, paddingBottom: 48 },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   statBox: {
@@ -771,7 +732,7 @@ const styles = StyleSheet.create({
   sectionEyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 0.7 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  input: {
+  input: { minHeight: 46,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,

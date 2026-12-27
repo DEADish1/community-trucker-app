@@ -52,7 +52,7 @@ import {
 import { useTruckStore } from '../store/useTruckStore';
 import { AppTheme } from '../theme/theme';
 import { LatLng, RouteStop, TruckRouteResult } from '../types/models';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 import RouteDieselMapPreview from './RouteDieselMapPreview';
 import SubscriptionPaywallModal from './SubscriptionPaywallModal';
 
@@ -154,7 +154,14 @@ export default function DestinationSearchModal({
   );
 
   const recommendedNear = useMemo(
-    () => getRecommendedPlacesNear(fuelStations, restaurants, reviews, searchOrigin, 50, 5),
+    () => {
+      const nearby = getRecommendedPlacesNear(fuelStations, restaurants, reviews, searchOrigin, 50, 12);
+      // The same stop may be mapped as both a building and a fuel pump.
+      return nearby.filter((place, index) => !nearby.slice(0, index).some(other =>
+        other.kind === place.kind && other.name === place.name &&
+        haversineMiles(other, place) < 0.03
+      )).slice(0, 5);
+    },
     [fuelStations, restaurants, reviews, searchOrigin],
   );
 
@@ -174,7 +181,7 @@ export default function DestinationSearchModal({
         ({ station, distanceMiles }) => {
           const rev = getReviewSummary(station.id, reviews);
           const revPart =
-            rev.count > 0 ? ` · 👍 ${rev.recommendPct}% (${rev.count})` : '';
+            rev.count > 0 ? ` · ${rev.recommendPct}% (${rev.count})` : '';
           return {
             id: station.id,
             kind: 'FUEL' as const,
@@ -207,7 +214,7 @@ export default function DestinationSearchModal({
         ({ station, distanceMiles }) => {
           const rev = getReviewSummary(station.id, reviews);
           const revPart =
-            rev.count > 0 ? ` · 👍 ${rev.recommendPct}% (${rev.count})` : '';
+            rev.count > 0 ? ` · ${rev.recommendPct}% (${rev.count})` : '';
           return {
             id: station.id,
             kind: 'FUEL' as const,
@@ -247,7 +254,7 @@ export default function DestinationSearchModal({
         const rev = getReviewSummary(r.id, reviews);
         const recText =
           rev.count > 0
-            ? `👍 ${rev.recommendPct}% (${rev.count})`
+            ? `${rev.recommendPct}% (${rev.count})`
             : 'No user ratings yet';
         return {
           id: r.id,
@@ -267,7 +274,7 @@ export default function DestinationSearchModal({
         const rev = getReviewSummary(f.id, reviews);
         const recText =
           rev.count > 0
-            ? `👍 ${rev.recommendPct}% (${rev.count}) · `
+            ? `${rev.recommendPct}% (${rev.count}) · `
             : '';
         return {
           id: f.id,
@@ -644,26 +651,11 @@ export default function DestinationSearchModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            {plannedDest && !pickingExtraStop
-              ? 'Plan Route & Diesel'
-              : pickingExtraStop
-                ? 'Add Stop Along Route'
-                : 'Search Address or Stop'}
-          </Text>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={[styles.closeText, { color: theme.text }]}>Close</Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title={plannedDest && !pickingExtraStop ? 'Plan route' : pickingExtraStop ? 'Add a stop' : 'Where to?'} icon="magnify" onClose={onClose}>
 
         {plannedDest && !pickingExtraStop ? (
           <View style={{ flex: 1 }}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+            <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
             <View
               style={[
                 styles.rowCard,
@@ -676,14 +668,14 @@ export default function DestinationSearchModal({
                     FINAL DESTINATION
                   </Text>
                   <Text style={[styles.rowTitle, { color: theme.text }]}>
-                    🎯 {plannedDest.label}
+                    {plannedDest.label}
                   </Text>
                 </View>
                 <Pressable
                   onPress={() => setPlannedDest(null)}
                   style={[styles.smallBtn, { borderColor: theme.border }]}
                 >
-                  <Text style={{ color: theme.info, fontWeight: '800', fontSize: 12 }}>
+                  <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
                     Change
                   </Text>
                 </Pressable>
@@ -695,19 +687,19 @@ export default function DestinationSearchModal({
                     marginTop: 10,
                     padding: 10,
                     borderRadius: 10,
-                    borderWidth: 1.5,
-                    borderColor: '#F59E0B',
-                    backgroundColor: '#78350F',
+                    borderWidth: 1,
+                    borderColor: '#FFBF32',
+                    backgroundColor: '#2C2C26',
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 8,
                   }}
                 >
-                  <Text style={{ color: '#FEF3C7', fontWeight: '800', fontSize: 12, flex: 1 }}>
-                    ⚠️ Add your truck height, weight, length & hazmat so routing matches your rig
+                  <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 12, flex: 1 }}>
+                    Add your truck height, weight, length & hazmat so routing matches your rig
                   </Text>
-                  <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>
+                  <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>
                     Set Truck →
                   </Text>
                 </Pressable>
@@ -721,12 +713,12 @@ export default function DestinationSearchModal({
                   gap: 8,
                 }}
               >
-                <Text style={[styles.sectionTag, { color: theme.info }]}>
+                <Text style={[styles.sectionTag, { color: theme.link }]}>
                   CHOOSE ROUTE ({routeOptions.length > 0 ? routeOptions.length : '3'} OPTIONS · TURN COUNT, TIME & DISTANCE)
                 </Text>
                 {loadingPreview ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
-                    <ActivityIndicator size="small" color={theme.info} />
+                    <ActivityIndicator size="small" color={theme.link} />
                     <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                       Finding fastest, shortest & alternate truck routes...
                     </Text>
@@ -757,23 +749,23 @@ export default function DestinationSearchModal({
                         }}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ color: selected ? theme.success : theme.text, fontWeight: '900', fontSize: 13 }}>
+                          <Text style={{ color: selected ? theme.positive : theme.text, fontWeight: '900', fontSize: 13 }}>
                             {selected ? '✓ ' : ''}
                             {opt.label}
                           </Text>
-                          <Text style={{ color: theme.info, fontWeight: '900', fontSize: 12 }}>
-                            🧭 {turns} {turns === 1 ? 'turn' : 'turns'}
+                          <Text style={{ color: theme.link, fontWeight: '900', fontSize: 12 }}>
+                            {turns} {turns === 1 ? 'turn' : 'turns'}
                           </Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                           <Text style={{ color: theme.textMuted, fontWeight: '700', fontSize: 12 }}>
-                            ⏱ {policyDurationMins} min
+                            {policyDurationMins} min
                             {activeCompanySpeedOffsetMph !== 0
                               ? ` (${activeCompanySpeedOffsetMph > 0 ? `+${activeCompanySpeedOffsetMph}` : activeCompanySpeedOffsetMph} mph)`
                               : ''}
                           </Text>
                           <Text style={{ color: theme.text, fontWeight: '900', fontSize: 13 }}>
-                            📏 {convertMilesToDisplay(opt.route.distanceMiles, unitMode, 1)}{' '}
+                            {convertMilesToDisplay(opt.route.distanceMiles, unitMode, 1)}{' '}
                             {getDistanceUnitLabel(unitMode)}
                           </Text>
                         </View>
@@ -801,20 +793,20 @@ export default function DestinationSearchModal({
               style={[
                 styles.rowCard,
                 {
-                  backgroundColor: needDiesel && canMultiStop ? '#064E3B' : theme.surface,
+                  backgroundColor: needDiesel && canMultiStop ? '#2C2C26' : theme.surface,
                   borderColor: needDiesel && canMultiStop ? theme.success : theme.border,
                 },
               ]}
             >
               <View style={styles.planHeaderRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowTitle, { color: needDiesel && canMultiStop ? '#FFFFFF' : theme.text }]}>
-                    ⛽ Need Diesel Along Route? {!canMultiStop ? '🔒 PRO' : ''}
+                  <Text style={[styles.rowTitle, { color: needDiesel && canMultiStop ? '#F8F1E3' : theme.text }]}>
+                    Need Diesel Along Route? {!canMultiStop ? '· Pro' : ''}
                   </Text>
                   <Text
                     style={[
                       styles.rowSub,
-                      { color: needDiesel && canMultiStop ? '#A7F3D0' : theme.textMuted },
+                      { color: needDiesel && canMultiStop ? '#C9C59D' : theme.textMuted },
                     ]}
                   >
                     {!canMultiStop
@@ -826,7 +818,7 @@ export default function DestinationSearchModal({
                 </View>
                 <Text
                   style={{
-                    color: needDiesel ? '#4ADE80' : theme.textMuted,
+                    color: needDiesel ? '#C9C59D' : theme.textMuted,
                     fontWeight: '900',
                     fontSize: 13,
                   }}
@@ -861,16 +853,16 @@ export default function DestinationSearchModal({
                           paddingVertical: 8,
                           paddingHorizontal: 10,
                           borderRadius: 10,
-                          borderWidth: 1.5,
+                          borderWidth: 1,
                           borderColor: active ? theme.success : theme.border,
-                          backgroundColor: active ? '#064E3B' : theme.surface,
+                          backgroundColor: active ? '#2C2C26' : theme.surface,
                           alignItems: 'center',
                         }}
                       >
                         <Text
                           numberOfLines={1}
                           style={{
-                            color: active ? '#FFFFFF' : theme.textMuted,
+                            color: active ? '#F8F1E3' : theme.textMuted,
                             fontSize: 12,
                             fontWeight: '800',
                           }}
@@ -964,36 +956,36 @@ export default function DestinationSearchModal({
                       <View style={styles.planHeaderRow}>
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.rowTitle, { color: theme.text }]}>
-                            {idx + 1}. ⛽ {station.name}
+                            {idx + 1}. {station.name}
                           </Text>
                           <Text style={[styles.rowSub, { color: theme.textMuted }]}>
                             {fuelSearchMode === 'NEAR_STOP'
                               ? `${detourMiles.toFixed(1)} mi from ${fuelAnchorStop?.label ?? 'stop'}`
                               : `+${detourMiles.toFixed(1)} mi off route`}{' '}
                             · {originMiles.toFixed(1)} mi ahead ·{' '}
-                            <Text style={{ color: '#22C55E', fontWeight: '900' }}>
+                            <Text style={{ color: theme.positive, fontWeight: '900' }}>
                               DSL {stationPriceText(station, 'diesel')}
                             </Text>
                             {stationPrice(station, 'gas') || station.areaAverage ? (
-                              <Text style={{ color: '#EF4444', fontWeight: '900' }}>
+                              <Text style={{ color: theme.negative, fontWeight: '900' }}>
                                 {' '}· GAS {stationPriceText(station, 'gas')}
                               </Text>
                             ) : null}
-                            {rev.count > 0 ? ` · 👍 ${rev.recommendPct}% (${rev.count})` : ''}
+                            {rev.count > 0 ? ` · ${rev.recommendPct}% (${rev.count})` : ''}
                             {' · '}
                             {station.canopyHeightInches
                               ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)}`
                               : 'Canopy unverified'}
                           </Text>
                           {lowCanopy && (
-                            <Text style={{ color: theme.danger, fontSize: 11, fontWeight: '900', marginTop: 2 }}>
-                              ⚠ LOW CANOPY FOR ACTIVE RIG
+                            <Text style={{ color: theme.negative, fontSize: 11, fontWeight: '900', marginTop: 2 }}>
+                              LOW CANOPY FOR ACTIVE RIG
                             </Text>
                           )}
                         </View>
                         <Text
                           style={{
-                            color: added ? theme.success : theme.info,
+                            color: added ? theme.positive : theme.link,
                             fontWeight: '900',
                             fontSize: 13,
                           }}
@@ -1028,8 +1020,8 @@ export default function DestinationSearchModal({
                   }}
                   style={[styles.smallBtn, { borderColor: theme.primary }]}
                 >
-                  <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 12 }}>
-                    {canMultiStop ? '+ Add Stop' : '+ Add Stop 🔒 PRO'}
+                  <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
+                    {canMultiStop ? '+ Add Stop' : '+ Add stop · Pro'}
                   </Text>
                 </Pressable>
               </View>
@@ -1049,7 +1041,7 @@ export default function DestinationSearchModal({
                     ]}
                   >
                     <Text style={{ color: theme.text, fontWeight: '700', flex: 1 }}>
-                      {idx + 1}. {stop.kind === 'FUEL' ? '⛽ ' : '📍 '}
+                      {idx + 1}.{' '}
                       {stop.label}
                     </Text>
                     <Pressable onPress={() => moveDraftStop(stop.id, 'UP')} style={styles.tinyBtn}>
@@ -1062,7 +1054,7 @@ export default function DestinationSearchModal({
                       onPress={() => setDraftStops(draftStops.filter((s) => s.id !== stop.id))}
                       style={styles.tinyBtn}
                     >
-                      <Text style={{ color: theme.danger, fontWeight: '900' }}>✕</Text>
+                      <Text style={{ color: theme.negative, fontWeight: '900' }}>✕</Text>
                     </Pressable>
                   </View>
                 ))
@@ -1084,8 +1076,8 @@ export default function DestinationSearchModal({
                 }}
                 style={[styles.startRouteBtn, { backgroundColor: theme.primary }]}
               >
-                <Text style={styles.startRouteText}>
-                  🚛 Start{' '}
+                <Text style={[styles.startRouteText,{color:theme.primaryText}]}>
+                  Start{' '}
                   {canMultiStop && draftStops.length > 0
                     ? `Planned Route (${draftStops.length} stop + dest)`
                     : selectedRouteOption
@@ -1114,7 +1106,7 @@ export default function DestinationSearchModal({
                   value={query}
                   onChangeText={setQuery}
                   onSubmitEditing={() => void performAddressSearch(query)}
-                  placeholder="Address, restaurant, 'food', or 'diesel'..."
+                  placeholder="Address, food or diesel"
                   placeholderTextColor={theme.textMuted}
                   returnKeyType="search"
                   autoCorrect={false}
@@ -1142,7 +1134,7 @@ export default function DestinationSearchModal({
                 onPress={() => void performAddressSearch(query)}
                 style={[styles.goBtn, { backgroundColor: theme.primary }]}
               >
-                <Text style={styles.goText}>Go</Text>
+                <Text style={[styles.goText,{color:theme.primaryText}]}>Go</Text>
               </Pressable>
             </View>
 
@@ -1151,7 +1143,7 @@ export default function DestinationSearchModal({
                 onPress={() => setPickingExtraStop(false)}
                 style={{ paddingHorizontal: 18, paddingTop: 10 }}
               >
-                <Text style={{ color: theme.info, fontWeight: '800', fontSize: 13 }}>
+                <Text style={{ color: theme.link, fontWeight: '800', fontSize: 13 }}>
                   ← Back to Planned Route
                 </Text>
               </Pressable>
@@ -1167,16 +1159,16 @@ export default function DestinationSearchModal({
             )}
 
             {searchError && !loading && (
-              <Text style={[styles.errorText, { color: theme.warning }]}>
+              <Text style={[styles.errorText, { color: theme.link }]}>
                 {searchError}
               </Text>
             )}
 
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+            <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
               {query.trim().length === 0 && recommendedNear.length > 0 && (
                 <View style={{ gap: 8, marginBottom: 6 }}>
-                  <Text style={[styles.sectionTag, { color: theme.success }]}>
-                    ⭐ TRUCKER RECOMMENDED NEAR YOU
+                  <Text style={[styles.sectionTag, { color: theme.positive }]}>
+                    NEARBY STOPS
                   </Text>
                   {recommendedNear.map((rec) => (
                     <Pressable
@@ -1202,7 +1194,7 @@ export default function DestinationSearchModal({
                       ]}
                     >
                       <Text style={[styles.rowTitle, { color: theme.text }]}>
-                        {rec.kind === 'FUEL' ? '⛽ ' : '🍔 '}
+                        {rec.kind === 'FUEL' ? 'Fuel · ' : 'Food · '}
                         {rec.name}
                       </Text>
                       <Text
@@ -1216,7 +1208,7 @@ export default function DestinationSearchModal({
                 </View>
               )}
 
-              {results.map((item, idx) => (
+              {results.filter(item => query.trim() || !recommendedNear.some(place => place.id === item.id)).map((item, idx) => (
                 <Pressable
                   key={`${item.id ?? item.label}-${idx}`}
                   onPress={() => handleCandidateSelect(item)}
@@ -1226,27 +1218,20 @@ export default function DestinationSearchModal({
                   ]}
                 >
                   <Text style={[styles.rowTitle, { color: theme.text }]}>
-                    {item.kind === 'FUEL'
-                      ? '⛽ '
-                      : item.kind === 'FOOD'
-                        ? '🍔 '
-                        : item.kind === 'DELIVERY'
-                          ? '📦 '
-                          : '🎯 '}
                     {item.label}
                   </Text>
                   <Text
                     numberOfLines={2}
                     style={[styles.rowSub, { color: theme.textMuted }]}
                   >
-                    {item.subtitle}
+                    {item.subtitle?.replace(/_/g, ' ')}
                   </Text>
                 </Pressable>
               ))}
             </ScrollView>
           </>
         )}
-      </View>
+      </DriverPage>
       <SubscriptionPaywallModal
         visible={showPaywall}
         lockedFeature="MULTI_STOP_ROUTING"
@@ -1258,18 +1243,6 @@ export default function DestinationSearchModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
   searchRow: {
     flexDirection: 'row',
     gap: 10,
@@ -1280,7 +1253,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 14,
     paddingLeft: 14,
     paddingRight: 8,
@@ -1305,7 +1278,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  goText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  goText: { color: '#F8F1E3', fontSize: 15, fontWeight: '900' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1329,7 +1302,7 @@ const styles = StyleSheet.create({
   },
   rowCard: {
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 14,
     gap: 4,
   },
@@ -1346,11 +1319,11 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.5,
   },
-  smallBtn: {
+  smallBtn: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   stopOrderRow: {
     flexDirection: 'row',
@@ -1371,7 +1344,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   startRouteText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 16,
     fontWeight: '900',
   },

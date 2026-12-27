@@ -1,3 +1,4 @@
+import { mapStyles, OVERVIEW_ZOOM } from '../theme/mapStyle';
 import { fuelPinLabel } from '../services/stationPriceService';
 import React, { useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -19,12 +20,14 @@ import {
 } from '../types/models';
 
 export interface LeafletMapHandle {
+  northUp: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   recenter: () => void;
 }
 
 export interface LeafletMapProps {
+  onRoadName?: (road:string|null)=>void;
   initialLat: number;
   initialLng: number;
   currentLocation: LatLng;
@@ -47,7 +50,7 @@ export interface LeafletMapProps {
   onSelectHazard: (id: string) => void;
   onSelectService: (id: string) => void;
   onSelectSegment: (segmentId: string) => void;
-  onCenterChange: (lat: number, lng: number) => void;
+  onCenterChange: (lat: number, lng: number, bearing: number) => void;
   onMapPress: () => void;
   followMode?: boolean;
   onUserPan?: () => void;
@@ -67,51 +70,51 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #1E293B; overflow: hidden; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #2C2C26; overflow: hidden; }
     .horizon-fade {
       position: fixed; top: 0; left: 0; right: 0; height: 150px;
       pointer-events: none; z-index: 5;
-      background: linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.42) 52%, rgba(15,23,42,0) 100%);
+      background: linear-gradient(180deg, rgba(26,26,22,0.88) 0%, rgba(26,26,22,0.42) 52%, rgba(26,26,22,0) 100%);
     }
     .horizon-fade.day {
-      background: linear-gradient(180deg, rgba(219,234,254,0.92) 0%, rgba(219,234,254,0.5) 48%, rgba(219,234,254,0) 100%);
+      background: linear-gradient(180deg, rgba(248,241,227,0.92) 0%, rgba(248,241,227,0.5) 48%, rgba(248,241,227,0) 100%);
     }
     .road-pill {
       padding: 4px 12px; border-radius: 14px;
-      background: #2563EB; border: 2px solid #FFFFFF;
-      color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #A73D09; border: 2px solid #F8F1E3;
+      color: #F8F1E3; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 12px; font-weight: 900; white-space: nowrap;
       box-shadow: 0 4px 12px rgba(0,0,0,0.5);
     }
     .sign-clearance {
       padding: 3px 7px; border-radius: 6px;
-      background: #FACC15; border: 2px solid #0F172A;
-      color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #FFBF32; border: 2px solid #1A1A16;
+      color: #1A1A16; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 11px; font-weight: 900; white-space: nowrap;
       box-shadow: 0 3px 8px rgba(0,0,0,0.45);
     }
     .sign-clearance.danger {
-      background: #DC2626; border-color: #FFFFFF; color: #FFFFFF;
+      background: #A83224; border-color: #F8F1E3; color: #F8F1E3;
     }
     .sign-regulatory {
       padding: 3px 7px; border-radius: 5px;
-      background: #FFFFFF; border: 2px solid #0F172A;
-      color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #F8F1E3; border: 2px solid #1A1A16;
+      color: #1A1A16; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 11px; font-weight: 900; white-space: nowrap;
       box-shadow: 0 3px 8px rgba(0,0,0,0.45);
     }
     .sign-shield {
       padding: 3px 8px; border-radius: 8px;
-      background: #1D4ED8; border: 2px solid #FFFFFF;
-      border-top: 4px solid #DC2626;
-      color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #A73D09; border: 2px solid #F8F1E3;
+      border-top: 4px solid #A83224;
+      color: #F8F1E3; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 11px; font-weight: 900; white-space: nowrap;
       box-shadow: 0 3px 8px rgba(0,0,0,0.45);
     }
     .sign-stop {
       padding: 3px 6px; border-radius: 6px;
-      background: #DC2626; border: 2px solid #FFFFFF;
-      color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #A83224; border: 2px solid #F8F1E3;
+      color: #F8F1E3; font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 10px; font-weight: 900;
       box-shadow: 0 3px 8px rgba(0,0,0,0.45);
     }
@@ -122,7 +125,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
     .waze-pin {
       display: inline-flex; align-items: center; gap: 5px;
       padding: 6px 11px; border-radius: 20px;
-      border: 2.5px solid #ffffff; color: #ffffff;
+      border: 2.5px solid #F8F1E3; color: #F8F1E3;
       font-family: -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 12px; font-weight: 800; white-space: nowrap;
       box-shadow: 0 6px 18px rgba(0,0,0,0.55);
@@ -131,36 +134,14 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
     .waze-circle {
       display: flex; align-items: center; justify-content: center;
       width: 40px; height: 40px; border-radius: 20px;
-      border: 2.5px solid #ffffff; color: #ffffff;
+      border: 2.5px solid #F8F1E3; color: #F8F1E3;
       font-size: 18px;
       box-shadow: 0 6px 18px rgba(0,0,0,0.55);
       cursor: pointer;
     }
     .nav-puck-wrap {
-      width: 84px; height: 84px;
-      display: flex; align-items: center; justify-content: center;
-      position: relative;
-    }
-    .nav-cone {
-      position: absolute;
-      top: -10px;
-      width: 68px; height: 54px;
-      background: radial-gradient(ellipse at bottom, rgba(50,204,254,0.48) 0%, rgba(50,204,254,0) 72%);
-      clip-path: polygon(50% 100%, 5% 0%, 95% 0%);
-    }
-    .nav-puck-ring {
-      position: absolute;
-      width: 56px; height: 56px; border-radius: 28px;
-      background: rgba(50, 204, 254, 0.22);
-      border: 1.5px solid rgba(50, 204, 254, 0.55);
-    }
-    .nav-puck-core {
-      width: 40px; height: 40px; border-radius: 20px;
-      background: linear-gradient(135deg, #32CCFE 0%, #2563EB 100%);
-      border: 3.5px solid #ffffff;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 18px rgba(50, 204, 254, 0.9);
-      z-index: 2;
+      width: 44px; height: 44px;
+      filter: drop-shadow(0 3px 3px rgba(26,26,22,0.45));
     }
   </style>
 </head>
@@ -179,8 +160,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
     var puckMarker = null;
     var lastMarkerSig = '';
     var lastHnCount = -1;
-    var currentZoom = 14.9;
-    var zoomTier = 'STREET';
+    var currentZoom = ${OVERVIEW_ZOOM};
+    var zoomTier = computeZoomTier(currentZoom);
     function computeZoomTier(z) {
       if (z < 9.5) return 'REGION';
       if (z < 12.0) return 'METRO';
@@ -196,11 +177,11 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
 
     var map = new maplibregl.Map({
       container: 'map',
-      style: 'https://tiles.openfreemap.org/styles/dark',
+      style: ${JSON.stringify(mapStyles.night)},
       center: currentPos,
-      zoom: 14.9,
-      pitch: 62,
-      bearing: 75,
+      zoom: ${OVERVIEW_ZOOM},
+      pitch: 0,
+      bearing: 0,
       antialias: true,
       attributionControl: false
     });
@@ -215,7 +196,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
     map.on('rotatestart', function() { post({ type: 'USER_PAN' }); });
     map.on('moveend', function() {
       var c = map.getCenter();
-      post({ type: 'CENTER', lat: c.lat, lng: c.lng });
+      post({ type: 'CENTER', lat: c.lat, lng: c.lng, bearing: map.getBearing() });
     });
     window.addEventListener('resize', function() { map.resize(); });
     if (typeof ResizeObserver !== 'undefined') {
@@ -226,7 +207,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
       var nextTier = computeZoomTier(currentZoom);
       if (nextTier !== zoomTier) {
         zoomTier = nextTier;
-        if (latestPayload) renderData(latestPayload);
+        if (latestPayload) window.updateMapData(latestPayload);
       }
     });
 
@@ -282,53 +263,10 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
 
     function enhanceStyle() {
       try {
-        map.setLight({ anchor: 'viewport', color: '#CBD5E1', intensity: 0.35, position: [1.5, 210, 45] });
+        map.setLight({ anchor: 'viewport', color: '#CBC3B3', intensity: 0.35, position: [1.5, 210, 45] });
       } catch (e) {}
       var style = map.getStyle();
       if (!style || !style.layers) return;
-
-      // Keep base style clean & low-clutter (Waze / Apple Maps dark nav aesthetic)
-      style.layers.forEach(function(layer) {
-        try {
-          if (layer.id === 'background' && layer.type === 'background') {
-            map.setPaintProperty(layer.id, 'background-color', currentMode === 'day' ? '#E2E8F0' : '#162032');
-          }
-          if (layer.id !== '3d-buildings' && layer.id.indexOf('building') !== -1 && layer.type === 'fill') {
-            map.setLayoutProperty(layer.id, 'visibility', 'none');
-          }
-          if (
-            layer.id.indexOf('railway') !== -1 ||
-            layer.id.indexOf('landuse_residential') !== -1 ||
-            layer.id.indexOf('landcover_wood') !== -1
-          ) {
-            map.setLayoutProperty(layer.id, 'visibility', 'none');
-          }
-          if (layer.id === 'highway_name_other') {
-            map.setLayerZoomRange(layer.id, 16, 24);
-          }
-          if (layer.type === 'symbol' && layer.id.indexOf('highway_name') !== -1) {
-            map.setPaintProperty(layer.id, 'text-opacity', 0.65);
-          }
-          if (layer.type === 'fill' && (layer.id.indexOf('park') !== -1 || layer.id.indexOf('grass') !== -1)) {
-            map.setPaintProperty(layer.id, 'fill-color', currentMode === 'day' ? '#DCFCE7' : '#13313A');
-            map.setPaintProperty(layer.id, 'fill-opacity', 0.45);
-          }
-          if (layer.type === 'fill' && layer.id.indexOf('water') !== -1) {
-            map.setPaintProperty(layer.id, 'fill-color', currentMode === 'day' ? '#93C5FD' : '#0E2D44');
-          }
-          if (layer.type === 'line' && (layer.id.indexOf('highway') !== -1 || layer.id.indexOf('road') !== -1)) {
-            if (layer.id.indexOf('casing') !== -1) {
-              map.setPaintProperty(layer.id, 'line-color', currentMode === 'day' ? '#CBD5E1' : '#1E293B');
-            } else if (layer.id.indexOf('motorway') !== -1 || layer.id.indexOf('trunk') !== -1) {
-              map.setPaintProperty(layer.id, 'line-color', currentMode === 'day' ? '#FBBF24' : '#475569');
-            } else if (layer.id.indexOf('primary') !== -1 || layer.id.indexOf('secondary') !== -1 || layer.id.indexOf('major') !== -1) {
-              map.setPaintProperty(layer.id, 'line-color', currentMode === 'day' ? '#FFFFFF' : '#334155');
-            } else {
-              map.setPaintProperty(layer.id, 'line-color', currentMode === 'day' ? '#F1F5F9' : '#243247');
-            }
-          }
-        } catch (e) {}
-      });
 
       if (map.getLayer('3d-buildings')) return;
       var vectorSource = null;
@@ -370,8 +308,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           paint: {
             'fill-extrusion-vertical-gradient': true,
             'fill-extrusion-color': currentMode === 'day'
-              ? ['interpolate', ['linear'], heightExpr, 6, '#D8E0EA', 20, '#E2E8F0', 50, '#EDF2F7']
-              : ['interpolate', ['linear'], heightExpr, 6, '#1E293B', 18, '#263449', 45, '#30425C'],
+              ? ['interpolate', ['linear'], heightExpr, 6, '#CBC3B3', 20, '#E3D6BA', 50, '#E3D6BA']
+              : ['interpolate', ['linear'], heightExpr, 6, '#2C2C26', 18, '#2C2C26', 45, '#2C2C26'],
             'fill-extrusion-height': heightExpr,
             'fill-extrusion-base': baseExpr,
             'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 14.85, 0.28, 15.8, 0.44, 17, 0.56]
@@ -397,8 +335,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
               'text-offset': [0, -0.65]
             },
             paint: {
-              'text-color': currentMode === 'day' ? '#1E293B' : '#CBD5E1',
-              'text-halo-color': currentMode === 'day' ? '#FFFFFF' : '#0F172A',
+              'text-color': currentMode === 'day' ? '#2C2C26' : '#CBC3B3',
+              'text-halo-color': currentMode === 'day' ? '#F8F1E3' : '#1A1A16',
               'text-halo-width': 1.6,
               'text-opacity': ['interpolate', ['linear'], ['zoom'], 15.35, 0.60, 16.2, 0.82]
             }
@@ -433,8 +371,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
             'text-offset': [0, -0.65]
           },
           paint: {
-            'text-color': currentMode === 'day' ? '#1E293B' : '#CBD5E1',
-            'text-halo-color': currentMode === 'day' ? '#FFFFFF' : '#0F172A',
+            'text-color': currentMode === 'day' ? '#2C2C26' : '#CBC3B3',
+            'text-halo-color': currentMode === 'day' ? '#F8F1E3' : '#1A1A16',
             'text-halo-width': 1.6,
             'text-opacity': ['interpolate', ['linear'], ['zoom'], 15.35, 0.60, 16.2, 0.82]
           }
@@ -450,13 +388,13 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           id: 'radius-fill',
           type: 'fill',
           source: 'radius-src',
-          paint: { 'fill-color': '#32CCFE', 'fill-opacity': 0.015 }
+          paint: { 'fill-color': '#FE6C16', 'fill-opacity': 0.015 }
         });
         map.addLayer({
           id: 'radius-line',
           type: 'line',
           source: 'radius-src',
-          paint: { 'line-color': '#32CCFE', 'line-width': 1.2, 'line-dasharray': [4, 6], 'line-opacity': 0.2 }
+          paint: { 'line-color': '#FE6C16', 'line-width': 1.2, 'line-dasharray': [4, 6], 'line-opacity': 0.2 }
         });
       }
 
@@ -494,21 +432,21 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           type: 'line',
           source: 'route-src',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#F472B6', 'line-width': 24, 'line-opacity': 0.26, 'line-blur': 6 }
+          paint: { 'line-color': '#E3D6BA', 'line-width': 24, 'line-opacity': 0.26, 'line-blur': 6 }
         });
         map.addLayer({
           id: 'route-casing',
           type: 'line',
           source: 'route-src',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#86198F', 'line-width': 16, 'line-opacity': 0.98 }
+          paint: { 'line-color': '#1A1A16', 'line-width': 16, 'line-opacity': 0.98 }
         });
         map.addLayer({
           id: 'route-core',
           type: 'line',
           source: 'route-src',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': '#EC4899', 'line-width': 10, 'line-opacity': 1 }
+          paint: { 'line-color': '#FE6C16', 'line-width': 10, 'line-opacity': 1 }
         });
       }
     }
@@ -529,8 +467,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           hasCenteredOnRealGps = true;
           map.easeTo({
             center: currentPos,
-            zoom: 14.9,
-            pitch: 50,
+            zoom: ${OVERVIEW_ZOOM},
+            pitch: 0,
             bearing: currentHeading || 0,
             duration: 450
           });
@@ -563,7 +501,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
       }
 
       var safetyFeatures = (payload.safetySegments || []).map(function(seg) {
-        var color = seg.safetyScore >= 75 ? '#22C55E' : (seg.safetyScore >= 40 ? '#F59E0B' : '#EF4444');
+        var color = seg.safetyScore >= 75 ? '#3E613B' : (seg.safetyScore >= 40 ? '#FFBF32' : '#A83224');
         return {
           type: 'Feature',
           properties: { segmentId: seg.segmentId, color: color },
@@ -602,16 +540,14 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
         var puckWrap = document.createElement('div');
         puckWrap.className = 'nav-puck-wrap';
         puckWrap.innerHTML =
-          '<div class="nav-cone"></div>' +
-          '<div class="nav-puck-ring"></div>' +
-          '<div class="nav-puck-core">' +
-          '<svg width="20" height="20" viewBox="0 0 24 24" fill="none">' +
-          '<path d="M12 2L20 20L12 16L4 20L12 2Z" fill="#FFFFFF"/>' +
-          '</svg></div>';
-        puckMarker = new maplibregl.Marker({ element: puckWrap }).setLngLat(currentPos).addTo(map);
+          '<svg width="44" height="44" viewBox="0 0 44 44">' +
+          '<path d="M22 4L38 39L22 30L6 39Z" stroke-linejoin="round" stroke="#FFFDF7" stroke-width="3" fill="#FE6C16"/>' +
+          '<path d="M22 20L34 35L22 28L10 35Z" fill="#A73D09"/></svg>';
+        puckMarker = new maplibregl.Marker({element:puckWrap,rotationAlignment:'map'}).setLngLat(currentPos).addTo(map);
       } else {
         puckMarker.setLngLat(currentPos);
       }
+      puckMarker.setRotation(currentHeading || 0);
 
       function computeMarkerSig(p) {
         var fuelSig = (p.fuelStations || []).map(function(f) { return f.id + ':' + f.pinLabel + ':' + f.parkingStatus; }).join(',');
@@ -653,12 +589,12 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           el.style.width = '12px';
           el.style.height = '12px';
           el.style.borderRadius = '6px';
-          el.style.border = '2px solid #FFFFFF';
+          el.style.border = '2px solid #F8F1E3';
         } else {
           el.className = 'waze-pin';
-          el.textContent = f.pinLabel;
+          el.textContent = f.pinLabel.replace('⛽', 'Fuel');
         }
-        el.style.background = f.parkingStatus === 'OPEN' ? '#15803D' : (f.parkingStatus === 'FILLING_UP' ? '#D97706' : '#DC2626');
+        el.style.background = f.parkingStatus === 'OPEN' ? '#3E613B' : (f.parkingStatus === 'FILLING_UP' ? '#A73D09' : '#A83224');
         addElMarker(f.longitude, f.latitude, el, function() { post({ type: 'SELECT_FUEL', id: f.id }); });
       });
 
@@ -666,28 +602,28 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
         (payload.restaurants || []).forEach(function(r) {
           var el = document.createElement('div');
           el.className = 'waze-pin';
-          el.style.background = '#EA580C';
+          el.style.background = '#A73D09';
           el.textContent = Number(r.driverRating) > 0
-            ? '🍔 ' + Number(r.driverRating).toFixed(1) + '★'
-            : '🍔';
+            ? 'Food ' + Number(r.driverRating).toFixed(1) + '★'
+            : 'Food';
           addElMarker(r.longitude, r.latitude, el, function() { post({ type: 'SELECT_FOOD', id: r.id }); });
         });
 
         (payload.deliveries || []).forEach(function(d) {
           var el = document.createElement('div');
           el.className = 'waze-pin';
-          el.style.background = '#0284C7';
-          el.textContent = '📦 ' + d.avgWaitMinutes + 'm';
+          el.style.background = '#A73D09';
+          el.textContent = 'Dock · ' + d.avgWaitMinutes + 'm';
           addElMarker(d.truckEntranceLng, d.truckEntranceLat, el, function() { post({ type: 'SELECT_DELIVERY', id: d.id }); });
         });
 
         (payload.services || []).forEach(function(s) {
           var el = document.createElement('div');
           el.className = 'waze-pin';
-          el.style.background = s.tier === 'FREE_BASIC' ? '#0D9488' : (s.tier === 'FLEET' ? '#6366F1' : '#9333EA');
+          el.style.background = s.tier === 'FREE_BASIC' ? '#3E613B' : (s.tier === 'FLEET' ? '#2C2C26' : '#A73D09');
           el.textContent = s.tier === 'FREE_BASIC'
-            ? '🆓 Free'
-            : (s.tier === 'FLEET' ? '🏢 Fleet' : '💲 ' + String(s.priceLabel).split(' ')[0]);
+            ? 'Free'
+            : (s.tier === 'FLEET' ? 'Fleet' : '' + String(s.priceLabel).split(' ')[0]);
           addElMarker(s.longitude, s.latitude, el, function() { post({ type: 'SELECT_SERVICE', id: s.id }); });
         });
       }
@@ -700,16 +636,16 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           el.style.width = '12px';
           el.style.height = '12px';
           el.style.borderRadius = '6px';
-          el.style.border = '2px solid #FFFFFF';
-          el.style.background = isClosed ? '#15803D' : '#DC2626';
+          el.style.border = '2px solid #F8F1E3';
+          el.style.background = isClosed ? '#3E613B' : '#A83224';
         } else if (isOpen || isClosed) {
           el.className = 'waze-pin';
-          el.style.background = isClosed ? '#15803D' : '#DC2626';
-          el.textContent = isClosed ? '⚖️ CLOSED' : '⚖️ OPEN';
+          el.style.background = isClosed ? '#3E613B' : '#A83224';
+          el.textContent = isClosed ? 'Scales · CLOSED' : 'Scales · OPEN';
         } else {
           el.className = 'waze-circle';
-          el.style.background = '#DC2626';
-          el.textContent = '⚠️';
+          el.style.background = '#A83224';
+          el.textContent = 'Hazard';
         }
         addElMarker(h.longitude, h.latitude, el, function() { post({ type: 'SELECT_HAZARD', id: h.id }); });
       });
@@ -732,7 +668,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
         if (sign.kind === 'LOW_CLEARANCE') {
           var tooLow = sign.heightInches && sign.heightInches <= truckH;
           el.className = tooLow ? 'sign-clearance danger' : 'sign-clearance';
-          el.textContent = '↕ ' + sign.label;
+          el.textContent = '' + sign.label;
         } else if (sign.kind === 'WEIGHT_LIMIT') {
           el.className = 'sign-regulatory';
           el.textContent = 'WT ' + sign.label;
@@ -758,7 +694,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
     map.on('load', function() {
       mapReady = true;
       currentMode = 'night';
-      if (latestPayload) renderData(latestPayload);
+      if (latestPayload) window.updateMapData(latestPayload);
     });
 
     map.on('style.load', function() {
@@ -775,8 +711,8 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
       if (currentMode && currentMode !== payload.themeMode) {
         currentMode = payload.themeMode;
         var nextStyle = currentMode === 'night'
-          ? 'https://tiles.openfreemap.org/styles/dark'
-          : 'https://tiles.openfreemap.org/styles/bright';
+          ? ${JSON.stringify(mapStyles.night)}
+          : ${JSON.stringify(mapStyles.day)};
         map.setStyle(nextStyle);
         return;
       }
@@ -797,6 +733,7 @@ const LeafletMap = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
     const webViewRef = useRef<any>(null);
 
     useImperativeHandle(ref, () => ({
+      northUp: () => webViewRef.current?.injectJavaScript('map.easeTo({bearing:0,pitch:0}); true;'),
       zoomIn: () => {
         webViewRef.current?.injectJavaScript('window.mapZoomIn && window.mapZoomIn(); true;');
       },
@@ -899,7 +836,7 @@ const LeafletMap = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             props.onSelectSegment(msg.id);
             break;
           case 'CENTER':
-            props.onCenterChange(msg.lat, msg.lng);
+            props.onCenterChange(msg.lat, msg.lng, msg.bearing);
             break;
           case 'MAP_PRESS':
             props.onMapPress();
@@ -942,5 +879,5 @@ export default LeafletMap;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  webview: { flex: 1, backgroundColor: '#0B1220' },
+  webview: { flex: 1, backgroundColor: '#1A1A16' },
 });

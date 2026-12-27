@@ -2,7 +2,6 @@ import { usePricedFuelStations, useRefreshFuelMarket, useFuelMarket } from '../s
 import * as Location from 'expo-location';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -22,17 +21,14 @@ import HosSettingsModal from '../components/HosSettingsModal';
 import LeafletMap, { LeafletMapHandle } from '../components/LeafletMap';
 import LoadingZoneModal from '../components/LoadingZoneModal';
 import MapDetailSheet from '../components/MapDetailSheet';
-import {
-  getMapHudSafeInsets,
-  MAP_HUD_TOP_OFFSET,
-} from '../components/modalLayout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '@expo/vector-icons/MaterialCommunityIcons';
+import { Compass, DriveBar, DriveDock, ZoomRail } from '../components/DriveControls';
+import { palette as p } from '../theme/theme';
 import SafetyFeedbackModal from '../components/SafetyFeedbackModal';
 import SpeedLimitHUD from '../components/SpeedLimitHUD';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
 import OfflineZonesScreen from './OfflineZonesScreen';
-import {
-  INITIAL_MAP_REGION,
-} from '../data/mockData';
 import {
   flushPendingSync,
   getPendingSyncCount,
@@ -45,10 +41,7 @@ import {
   subscribeSafetySegments,
 } from '../services/firebaseService';
 import { setNavigationKeepAwake } from '../services/keepAwakeService';
-import {
-  fetchCurrentRegionStateCode,
-  fetchLivePoisNear,
-} from '../services/localPoiService';
+import { fetchCurrentRegionStateCode, fetchLivePoisNear } from '../services/localPoiService';
 import { getOfflineCorridorData } from '../services/offlineZoneService';
 import {
   fetchCurrentRoadInfo,
@@ -65,16 +58,9 @@ import {
   isOffRoute,
   snapLocationToRoute,
 } from '../services/routingService';
-import {
-  convertMilesToDisplay,
-  formatDistanceLabel,
-  getDistanceUnitLabel,
-} from '../services/unitService';
+import { formatDistanceLabel } from '../services/unitService';
 import { speakAlert } from '../services/voiceAlertService';
-import {
-  fetchNearbyWeatherAlerts,
-  WeatherAdvisory,
-} from '../services/weatherAlertService';
+import { fetchNearbyWeatherAlerts, WeatherAdvisory } from '../services/weatherAlertService';
 import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useLogStore } from '../store/useLogStore';
@@ -96,7 +82,6 @@ import {
 import { useTruckStore } from '../store/useTruckStore';
 import { getTheme } from '../theme/theme';
 import {
-  DutyStatus,
   MapLayerFilter,
   RoadHazard,
   RoadSafetySegment,
@@ -117,39 +102,39 @@ interface MapScreenProps {
   ) => void;
 }
 
-const FILTER_CHIPS: { key: MapLayerFilter; label: string }[] = [
-  { key: 'FUEL', label: '⛽ Fuel' },
-  { key: 'FOOD', label: '🍔 Food' },
-  { key: 'PARKING', label: '🅿️ Parking' },
-  { key: 'WEIGH_STATIONS', label: '⚖️ Weigh Stations' },
-  { key: 'HAZARDS', label: '⚠️ Hazards' },
-  { key: 'DELIVERIES', label: '📦 Deliveries' },
-  { key: 'SERVICES', label: '🛠️ Services (Free/Fleet/Paid)' },
-  { key: 'SIGNS', label: '🪧 Street & Hwy Signs' },
-  { key: 'SAFETY', label: '🛡️ Safety Alerts' },
+const FILTER_CHIPS: {
+  key: MapLayerFilter;
+  label: string;
+  icon: React.ComponentProps<typeof Icon>['name'];
+}[] = [
+  { key: 'FUEL', icon: 'gas-station-outline', label: 'Fuel' },
+  { key: 'FOOD', icon: 'silverware-fork-knife', label: 'Food' },
+  { key: 'PARKING', icon: 'parking', label: 'Parking' },
+  { key: 'WEIGH_STATIONS', icon: 'scale-balance', label: 'Weigh Stations' },
+  { key: 'HAZARDS', icon: 'alert-outline', label: 'Hazards' },
+  { key: 'DELIVERIES', icon: 'package-variant-closed', label: 'Deliveries' },
+  { key: 'SERVICES', icon: 'tools', label: 'Truck services' },
+  { key: 'SIGNS', icon: 'sign-direction', label: 'Street & Hwy Signs' },
+  { key: 'SAFETY', icon: 'shield-outline', label: 'Safety Alerts' },
 ];
 
 function isWeighStationHazard(h: RoadHazard): boolean {
   return h.type === 'WEIGH_STATION_OPEN' || h.type === 'WEIGH_STATION_CLOSED';
 }
 
-function getSafetyColor(score: number): string {
-  if (score >= 75) return '#22C55E';
-  if (score >= 40) return '#F59E0B';
-  return '#EF4444';
-}
-
 // Admin Controls are strictly restricted to owner-device builds (pass EXPO_PUBLIC_OWNER_ADMIN=1).
 // Public/GitHub/tester builds leave this false so Admin Controls never appear.
 const IS_OWNER_ADMIN_BUILD = process.env.EXPO_PUBLIC_OWNER_ADMIN === '1';
 
-export default function MapScreen({
-  onOpenTruckProfiles,
-  onOpenFinder,
-}: MapScreenProps) {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const hudInsets = getMapHudSafeInsets(windowWidth, windowHeight);
-  const menuMaxHeight = Math.max(220, Math.round(windowHeight * 0.42));
+export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScreenProps) {
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const compact = windowHeight < 530;
+  const edge = Math.max(insets.left, insets.right, 12);
+  const top = Math.max(insets.top, 10) + 4;
+  const [bearing, setBearing] = useState(0);
+  const [dockHeight, setDockHeight] = useState(compact ? 110 : 180);
+  const menuMaxHeight = Math.max(124, windowHeight - top - insets.bottom - 116);
   const themeMode = useAppStore((s) => s.themeMode);
   const themePreference = useAppStore((s) => s.themePreference);
   const toggleTheme = useAppStore((s) => s.toggleTheme);
@@ -170,8 +155,6 @@ export default function MapScreen({
   const breakDueMinutesRemaining = useAppStore((s) => s.breakDueMinutesRemaining);
   const hosSettings = useAppStore((s) => s.hosSettings);
   const takeThirtyMinBreak = useAppStore((s) => s.takeThirtyMinBreak);
-  const dutyStatus = useAppStore((s) => s.dutyStatus);
-  const setDutyStatus = useAppStore((s) => s.setDutyStatus);
   const tickHosMinute = useAppStore((s) => s.tickHosMinute);
   const serviceTierFilter = useAppStore((s) => s.serviceTierFilter);
   const voiceAlertsEnabled = useAppStore((s) => s.voiceAlertsEnabled);
@@ -188,7 +171,6 @@ export default function MapScreen({
 
   const profiles = useTruckStore((s) => s.profiles);
   const activeProfileId = useTruckStore((s) => s.activeProfileId);
-  const setActiveProfile = useTruckStore((s) => s.setActiveProfile);
   const activeProfile = useMemo(
     () => profiles.find((p) => p.id === activeProfileId) ?? profiles[0] ?? null,
     [profiles, activeProfileId],
@@ -263,11 +245,11 @@ export default function MapScreen({
     existing: import('../types/models').DeliveryLocation | null;
   } | null>(null);
   const [showLoadingZoneModal, setShowLoadingZoneModal] = useState(false);
-  const [activeSafetySegment, setActiveSafetySegment] =
-    useState<RoadSafetySegment | null>(null);
+  const [activeSafetySegment, setActiveSafetySegment] = useState<RoadSafetySegment | null>(null);
   const [routeResult, setRouteResult] = useState<TruckRouteResult | null>(null);
   const [roadSigns, setRoadSigns] = useState<RoadSign[]>([]);
   const [liveRoadSpeedLimit, setLiveRoadSpeedLimit] = useState<number | null>(null);
+  const [tileRoadName, setTileRoadName] = useState<string | null>(null);
   const [liveRoadName, setLiveRoadName] = useState<string | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [weatherAlerts, setWeatherAlerts] = useState<WeatherAdvisory[]>([]);
@@ -311,7 +293,12 @@ export default function MapScreen({
       if (cancelled) return;
       setWeatherAlerts(alerts);
       const urgent = alerts[0];
-      if (urgent && (urgent.severity === 'Extreme' || urgent.severity === 'Severe' || urgent.isWindOrChainHazard)) {
+      if (
+        urgent &&
+        (urgent.severity === 'Extreme' ||
+          urgent.severity === 'Severe' ||
+          urgent.isWindOrChainHazard)
+      ) {
         speakAlert(`Weather alert: ${urgent.event}`, voiceAlertsEnabled);
       }
     });
@@ -326,7 +313,7 @@ export default function MapScreen({
 
   // Reuse the jurisdiction lookup for fuel prices and IFTA mileage.
   const [region, setRegion] = useState<string | null>();
-  const fuelRefresh = useFuelMarket(s => s.refresh);
+  const fuelRefresh = useFuelMarket((s) => s.refresh);
   useRefreshFuelMarket(region);
   useEffect(() => {
     let cancelled = false;
@@ -389,10 +376,7 @@ export default function MapScreen({
     return () => {
       cancelled = true;
     };
-  }, [
-    Math.round(currentLocation.latitude * 120),
-    Math.round(currentLocation.longitude * 120),
-  ]);
+  }, [Math.round(currentLocation.latitude * 120), Math.round(currentLocation.longitude * 120)]);
 
   // Fetch current-road name & speed limit (~0.18 mi hysteresis) with heading alignment
   useEffect(() => {
@@ -402,21 +386,14 @@ export default function MapScreen({
       speedMph: speedRef.current,
     }).then((info) => {
       if (!cancelled) {
-        if (info.speedMph !== null) {
-          setLiveRoadSpeedLimit(info.speedMph);
-        }
-        if (info.roadRef ?? info.roadName) {
-          setLiveRoadName(info.roadRef ?? info.roadName);
-        }
+        setLiveRoadSpeedLimit(info.isEstimated ? null : info.speedMph);
+        setLiveRoadName(info.roadRef ?? info.roadName);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [
-    Math.round(currentLocation.latitude * 400),
-    Math.round(currentLocation.longitude * 400),
-  ]);
+  }, [Math.round(currentLocation.latitude * 400), Math.round(currentLocation.longitude * 400)]);
 
   // Fetch real nearby Fuel, Rest Areas, Weigh Stations, and Food around live GPS
   useEffect(() => {
@@ -455,7 +432,13 @@ export default function MapScreen({
       });
     }, 60_000);
     return () => clearInterval(timer);
-  }, [pruneExpired, tickHosMinute, syncAutoTheme, currentLocation.latitude, currentLocation.longitude]);
+  }, [
+    pruneExpired,
+    tickHosMinute,
+    syncAutoTheme,
+    currentLocation.latitude,
+    currentLocation.longitude,
+  ]);
 
   // Subscribe to Firestore real-time updates when configured
   useEffect(() => {
@@ -654,9 +637,7 @@ export default function MapScreen({
     }
 
     const driftedOffRoute =
-      !paramsChanged &&
-      hasPolyline &&
-      isOffRoute(currentLocation, routePolylineRef.current, 0.075);
+      !paramsChanged && hasPolyline && isOffRoute(currentLocation, routePolylineRef.current, 0.075);
 
     if (!paramsChanged && !driftedOffRoute) return;
 
@@ -702,8 +683,7 @@ export default function MapScreen({
           mapRef.current?.recenter();
         }
         const isActualRouteAlert =
-          res.clearanceWarning &&
-          !res.clearanceWarning.startsWith('Over-height');
+          res.clearanceWarning && !res.clearanceWarning.startsWith('Over-height');
         if (isActualRouteAlert && res.clearanceWarning !== lastSpokenAlertRef.current) {
           lastSpokenAlertRef.current = res.clearanceWarning ?? '';
           if (res.clearanceWarning) {
@@ -718,7 +698,17 @@ export default function MapScreen({
           setIsRerouting(false);
         }
       });
-  }, [currentLocation, activeProfile, effectiveRigHeight, fleetSettings.fleetEnabled, fleetSettings.autoAvoidFlaggedRoads, routeStops, canMultiStop, destination, segments]);
+  }, [
+    currentLocation,
+    activeProfile,
+    effectiveRigHeight,
+    fleetSettings.fleetEnabled,
+    fleetSettings.autoAvoidFlaggedRoads,
+    routeStops,
+    canMultiStop,
+    destination,
+    segments,
+  ]);
 
   const roadSnap = useMemo(() => {
     if (!destination || !routeResult || routeResult.polyline.length < 2) {
@@ -756,42 +746,14 @@ export default function MapScreen({
     [displayNavLocation, routeResult],
   );
 
-  const activeTurnLanes = useMemo(() => {
-    if (!destination) return [];
-    return (
-      activeNavigationTurn?.lanes ??
-      routeResult?.lanes ?? [
-        { valid: false, arrow: '↑' },
-        { valid: true, arrow: '↑' },
-        {
-          valid: true,
-          arrow:
-            activeNavigationTurn?.arrow ?? routeResult?.nextTurnArrow ?? '↗',
-        },
-      ]
-    );
-  }, [destination, activeNavigationTurn, routeResult]);
-
-  const activeHighwayShield = useMemo(() => {
-    const instr =
-      activeNavigationTurn?.instruction ?? routeResult?.nextTurnInstruction ?? '';
-    const match =
-      instr.match(/\b(I-\d+|US-\d+|SR-\d+|RT-\d+|NH-\d+|MA-\d+|\d{2,4})\b/i) ??
-      liveRoadName?.match(/\b(I-\d+|US-\d+|SR-\d+|RT-\d+|NH-\d+|MA-\d+)\b/i);
-    return match ? match[1].toUpperCase() : null;
-  }, [activeNavigationTurn?.instruction, routeResult?.nextTurnInstruction, liveRoadName]);
-
+  const activeTurnLanes = activeNavigationTurn?.lanes ?? [];
   const activeTurnDistanceMiles =
-    activeNavigationTurn?.distanceMiles ??
-    routeResult?.nextTurnDistanceMiles ??
-    99;
-
-  // Direction/lane modal appears ONLY when approaching an intersection (<= 0.35 mi) and renders inside the top green bar
-  const isApproachingIntersection = Boolean(
+    activeNavigationTurn?.distanceMiles ?? routeResult?.nextTurnDistanceMiles;
+  const isApproachingIntersection =
     destination &&
-      activeTurnDistanceMiles <= 0.35 &&
-      activeTurnLanes.length > 0,
-  );
+    activeTurnDistanceMiles != null &&
+    activeTurnDistanceMiles <= 0.35 &&
+    activeTurnLanes.length > 0;
 
   // Arrival detection for current stop or final destination (requires confirmation before advancing)
   const activeNextStop = canMultiStop ? (routeStops[0] ?? null) : null;
@@ -800,9 +762,7 @@ export default function MapScreen({
     : destination
       ? `dest-${destination.label}`
       : null;
-  const activeTargetLabel = activeNextStop
-    ? activeNextStop.label
-    : destination?.label ?? null;
+  const activeTargetLabel = activeNextStop ? activeNextStop.label : (destination?.label ?? null);
 
   useEffect(() => {
     if (!destination || !activeTargetId || !activeTargetLabel) {
@@ -823,7 +783,14 @@ export default function MapScreen({
     } else if (distMiles > 0.35 && dismissedArrivalId === activeTargetId) {
       setDismissedArrivalId(null);
     }
-  }, [currentLocation, destination, activeNextStop, activeTargetId, activeTargetLabel, dismissedArrivalId]);
+  }, [
+    currentLocation,
+    destination,
+    activeNextStop,
+    activeTargetId,
+    activeTargetLabel,
+    dismissedArrivalId,
+  ]);
 
   const showFuel = activeLayers.includes('FUEL');
   const showFood = activeLayers.includes('FOOD');
@@ -854,11 +821,12 @@ export default function MapScreen({
   }, [hazards, currentLocation, showWeigh, showParking, showHazards]);
 
   const visibleFuel = useMemo(() => {
-    const byId = new Map<string, typeof fuelStations[number]>();
+    const byId = new Map<string, (typeof fuelStations)[number]>();
     for (const f of offlineCorridor.fuelStations) byId.set(f.id, f);
     for (const f of fuelStations) byId.set(f.id, f);
     const nearby = Array.from(byId.values()).filter(
-      (f) => haversineMiles(currentLocation, { latitude: f.latitude, longitude: f.longitude }) <= 75,
+      (f) =>
+        haversineMiles(currentLocation, { latitude: f.latitude, longitude: f.longitude }) <= 75,
     );
     if (showFuel) return nearby;
     if (showParking) {
@@ -873,7 +841,8 @@ export default function MapScreen({
     if (!showFood) return [];
     return restaurants
       .filter(
-        (r) => haversineMiles(currentLocation, { latitude: r.latitude, longitude: r.longitude }) <= 50,
+        (r) =>
+          haversineMiles(currentLocation, { latitude: r.latitude, longitude: r.longitude }) <= 50,
       )
       .map((r) => {
         const rev = getReviewSummary(r.id, reviews);
@@ -897,11 +866,12 @@ export default function MapScreen({
 
   const visibleServices = useMemo(() => {
     if (!showServices) return [];
-    const byId = new Map<string, typeof services[number]>();
+    const byId = new Map<string, (typeof services)[number]>();
     for (const s of offlineCorridor.services) byId.set(s.id, s);
     for (const s of services) byId.set(s.id, s);
     const nearby = Array.from(byId.values()).filter(
-      (s) => haversineMiles(currentLocation, { latitude: s.latitude, longitude: s.longitude }) <= 75,
+      (s) =>
+        haversineMiles(currentLocation, { latitude: s.latitude, longitude: s.longitude }) <= 75,
     );
     if (serviceTierFilter === 'ALL') return nearby;
     return nearby.filter((s) => s.tier === serviceTierFilter);
@@ -961,51 +931,15 @@ export default function MapScreen({
     return Array.from(byId.values());
   }, [offlineCorridor.signs, roadSigns, segments, currentLocation]);
 
-  const nearbySpeedLimit = useMemo(() => {
-    if (liveRoadSpeedLimit !== null) return liveRoadSpeedLimit;
-    if (offlineCorridor.cachedSpeedMph !== null) return offlineCorridor.cachedSpeedMph;
-
-    // Pick the closest mapped SPEED_LIMIT sign within ~0.5 mi of currentLocation
-    let closest: { speedMph: number; distMi: number } | null = null;
-    for (const s of mergedSigns) {
-      if (s.kind !== 'SPEED_LIMIT' || typeof s.speedMph !== 'number') continue;
-      const distMi = haversineMiles(currentLocation, {
-        latitude: s.latitude,
-        longitude: s.longitude,
-      });
-      if (distMi <= 0.5 && (!closest || distMi < closest.distMi)) {
-        closest = { speedMph: s.speedMph, distMi };
-      }
-    }
-    if (closest) return closest.speedMph;
-
-    if (typeof routeResult?.truckSpeedLimitMph === 'number') {
-      return routeResult.truckSpeedLimitMph;
-    }
-
-    // Never leave the speed limit sign blank — use a sensible speed-aware default
-    if (currentSpeedMph >= 60) return 65;
-    if (currentSpeedMph >= 48) return 55;
-    return 35;
-  }, [
-    liveRoadSpeedLimit,
-    offlineCorridor.cachedSpeedMph,
-    mergedSigns,
-    currentLocation,
-    routeResult?.truckSpeedLimitMph,
-    currentSpeedMph,
-  ]);
+  // A route estimate, the zone center and nearby signs can all be on a
+  // different road. Only present an explicit current-road value as the limit.
+  const nearbySpeedLimit = liveRoadSpeedLimit;
 
   const onRouteLowBridgeSign = useMemo(() => {
     if (!destination || !routeResult || routeResult.polyline.length < 2) {
       return null;
     }
-    return findRouteLowBridgeSign(
-      routeResult.polyline,
-      effectiveRigHeight,
-      mergedSigns,
-      0.08,
-    );
+    return findRouteLowBridgeSign(routeResult.polyline, effectiveRigHeight, mergedSigns, 0.08);
   }, [destination, routeResult, mergedSigns, effectiveRigHeight]);
 
   const activeClearanceAlert = useMemo(() => {
@@ -1027,1514 +961,1094 @@ export default function MapScreen({
     );
   }, [segments, showSafety, currentLocation]);
 
+  const menuOpen = showLayersMenu || showQuickMenu;
+  const closeMenus = () => {
+    setShowQuickMenu(false);
+    setShowLayersMenu(false);
+  };
+  const openSearch = () => {
+    closeMenus();
+    setOpenPlanMode(false);
+    setShowDestinationModal(true);
+  };
+  const openTurns = () => {
+    closeMenus();
+    setShowTurnsModal(true);
+  };
+  const lowHos = hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes;
+  const alerts =
+    arrivalPromptTarget ||
+    (loadingZonePrompt && !showLoadingZoneModal) ||
+    (isRerouting && destination) ||
+    activeClearanceAlert ||
+    lowHos ||
+    breakDueMinutesRemaining <= hosSettings.lowBreakAlertMinutes ||
+    weatherAlerts[0];
+  const duration = liveRouteProgress?.remainingDurationMinutes;
   return (
-    <View style={styles.container}>
-      <LeafletMap
-        ref={mapRef}
-        initialLat={currentLocation.latitude}
-        initialLng={currentLocation.longitude}
-        currentLocation={displayNavLocation}
-        heading={displayNavHeading}
-        themeMode={themeMode}
-        routePolyline={routeResult?.polyline ?? []}
-        safetySegments={visibleSafetySegments}
-        fuelStations={visibleFuel}
-        restaurants={visibleRestaurants}
-        deliveries={visibleDeliveries}
-        hazards={visibleHazards}
-        services={visibleServices}
-        roadSigns={showSigns ? mergedSigns : []}
-        houseNumbers={[]}
-        activeTruckHeightInches={activeProfile?.heightInches}
-        currentRoadLabel={liveRoadName}
-        followMode={followMode}
-        speedMph={currentSpeedMph}
-        nextTurnDistanceMiles={
-          destination
-            ? (activeNavigationTurn?.distanceMiles ??
-              routeResult?.nextTurnDistanceMiles ??
-              null)
-            : null
-        }
-        hasActiveRoute={Boolean(destination)}
-        activeTurn={
-          destination && activeNavigationTurn
-            ? {
-                coordinate: activeNavigationTurn.coordinate,
-                arrow: activeNavigationTurn.arrow,
-              }
-            : null
-        }
-        onUserPan={() => setFollowMode(false)}
-        onSelectFuel={(id) => {
-          const item = visibleFuel.find((f) => f.id === id);
-          if (item) setSelectedItem({ kind: 'FUEL', item });
-        }}
-        onSelectFood={(id) => {
-          const item = restaurants.find((r) => r.id === id);
-          if (item) setSelectedItem({ kind: 'FOOD', item });
-        }}
-        onSelectDelivery={(id) => {
-          const item = deliveries.find((d) => d.id === id);
-          if (item) setSelectedItem({ kind: 'DELIVERY', item });
-        }}
-        onSelectHazard={(id) => {
-          const item = hazards.find((h) => h.id === id);
-          if (item) setSelectedItem({ kind: 'HAZARD', item });
-        }}
-        onSelectService={(id) => {
-          const item = services.find((s) => s.id === id);
-          if (item) setSelectedItem({ kind: 'SERVICE', item });
-        }}
-        onSelectSegment={(segmentId) => {
-          const seg = segments[segmentId];
-          if (seg) {
-            setActiveSafetySegment(seg);
-            setShowSafetyModal(true);
-          }
-        }}
-        onCenterChange={(latitude, longitude) =>
-          setCenterCoord({ latitude, longitude })
-        }
-        onMapPress={() => {
-          setSelectedItem(null);
-          setShowLayersMenu(false);
-          setShowQuickMenu(false);
-        }}
-      />
-
-      {/* Garmin-style Highway-Green Top Navigation Bar (Driving Mode) / Teal Bar (Free Drive) */}
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <View
         style={[
-          styles.topOverlay,
-          {
-            top: hudInsets.top,
-            left: hudInsets.horizontal,
-            right: hudInsets.horizontal,
-          },
+          StyleSheet.absoluteFill,
+          { bottom: menuOpen || selectedItem ? 0 : Math.max(0, dockHeight - (compact ? 26 : 54)) },
         ]}
-        pointerEvents="box-none"
       >
-        <View
-          style={[
-            styles.navCard,
-            {
-              backgroundColor: destination ? '#2E7D32' : '#0F766E',
-              borderColor: destination
-                ? 'rgba(255, 255, 255, 0.32)'
-                : 'rgba(255, 255, 255, 0.22)',
-            },
-          ]}
-        >
-          <View style={styles.navMainRow}>
-            {destination && (
-              <Pressable
-                onPress={() => {
-                  setShowLayersMenu(false);
-                  setShowQuickMenu(false);
-                  setOpenPlanMode(false);
-                  setShowDestinationModal(true);
-                }}
-                accessibilityLabel="Search or change destination"
-                style={styles.garminTopIconBtn}
-              >
-                <Text style={{ fontSize: 16 }}>🔍</Text>
-              </Pressable>
-            )}
-            <View
-              style={[
-                styles.turnIconBox,
-                { backgroundColor: destination ? '#1B5E20' : '#064E3B' },
-              ]}
-            >
-              <Text style={styles.turnArrow}>
-                {activeNavigationTurn?.arrow ?? routeResult?.nextTurnArrow ?? '↑'}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                setShowLayersMenu(false);
-                setShowQuickMenu(false);
-                if (destination && routeResult?.steps && routeResult.steps.length > 0) {
-                  setShowTurnsModal(true);
-                  return;
-                }
-                setOpenPlanMode(false);
-                setShowDestinationModal(true);
-              }}
-              style={styles.navTextBlock}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={[styles.navDistance, { color: '#FFFFFF' }]}>
-                  {destination
-                    ? formatDistanceLabel(activeTurnDistanceMiles, unitMode)
-                    : liveRoadName ?? 'Free Drive'}
-                </Text>
-                {destination && activeHighwayShield && (
-                  <View
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 5,
-                      borderWidth: 1.5,
-                      borderColor: '#0F172A',
-                      paddingHorizontal: 6,
-                      paddingVertical: 1,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: '#0F172A',
-                        fontSize: 11,
-                        fontWeight: '900',
-                      }}
-                    >
-                      {activeHighwayShield}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.navInstruction,
-                  { color: destination ? '#ECFDF5' : '#CCFBF1' },
-                ]}
-              >
-                {destination
-                  ? activeNavigationTurn?.instruction ??
-                    routeResult?.nextTurnInstruction ??
-                    `Toward ${activeTargetLabel}`
-                  : 'Tap to search destination or plan diesel'}
-              </Text>
-            </Pressable>
-
-            {destination && (
-              <Pressable
-                onPress={() => {
-                  setShowLayersMenu(false);
-                  setShowQuickMenu((v) => !v);
-                }}
-                accessibilityLabel="Open navigation menu"
-                style={[
-                  styles.garminTopIconBtn,
-                  showQuickMenu && { backgroundColor: '#14B8A6' },
-                ]}
-              >
-                <View style={styles.hamburger}>
-                  <View style={styles.hamburgerBar} />
-                  <View style={styles.hamburgerBar} />
-                  <View style={styles.hamburgerBar} />
-                </View>
-              </Pressable>
-            )}
-          </View>
-
-          {/* Intersection-only Direction & Lane Modal embedded inside the bottom of the top green bar */}
-          {isApproachingIntersection && (
-            <View style={styles.intersectionBarStrip}>
-              <View style={styles.intersectionLanesRow}>
-                {activeTurnLanes.slice(0, 4).map((ln, idx) => (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.intersectionLaneCell,
-                      ln.valid && styles.intersectionLaneActive,
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 16,
-                        fontWeight: '900',
-                        color: ln.valid ? '#FFFFFF' : '#A7F3D0',
-                        opacity: ln.valid ? 1 : 0.42,
-                      }}
-                    >
-                      {ln.arrow}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: '#ECFDF5',
-                  fontSize: 11,
-                  fontWeight: '800',
-                  flexShrink: 1,
-                }}
-              >
-                {activeHighwayShield ? `${activeHighwayShield} ` : ''}
-                {activeNavigationTurn?.instruction ?? `Turn ${activeNavigationTurn?.arrow ?? '↗'}`}
-              </Text>
-            </View>
-          )}
-
-          {/* Compact rig bar only in Free Drive */}
-          {!destination && (
-            <View
-              style={[
-                styles.laneStrip,
-                {
-                  backgroundColor: '#115E59',
-                  borderTopColor: 'rgba(255,255,255,0.14)',
-                },
-              ]}
-            >
-              <Pressable
-                onPress={() => {
-                  if (!activeProfile) {
-                    onOpenTruckProfiles?.();
-                    return;
-                  }
-                  if (profiles.length > 1) {
-                    const idx = profiles.findIndex((p) => p.id === activeProfile?.id);
-                    const next = profiles[(idx + 1) % profiles.length];
-                    setActiveProfile(next.id);
-                    speakAlert(`Active rig: ${next.name}`, voiceAlertsEnabled);
-                  } else {
-                    onOpenTruckProfiles?.();
-                  }
-                }}
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={[styles.thenText, { color: activeProfile ? '#99F6E4' : '#FDE68A' }]}>
-                  {activeProfile?.name ?? '⚠️ No Truck Set'}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.thenText, { color: activeProfile ? '#CCFBF1' : '#FFFFFF', flexShrink: 1 }]}
-                >
-                  {activeProfile
-                    ? `${formatInchesToFeetInches(activeProfile.heightInches)} · ${(activeProfile.weightLbs / 1000).toFixed(0)}k lbs${profiles.length > 1 ? ' · ⇄ Swap' : ''}`
-                    : 'Tap to add your rig'}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {!destination && (
-          <View style={styles.subBar} pointerEvents="box-none">
-            <View style={styles.subLeft}>
-              <Pressable
-                onPress={() => {
-                  setShowLayersMenu(false);
-                  setShowQuickMenu((v) => !v);
-                }}
-                accessibilityLabel="Open quick menu"
-                style={[
-                  styles.menuBtn,
-                  {
-                    backgroundColor: showQuickMenu
-                      ? '#14B8A6'
-                      : 'rgba(15, 23, 42, 0.88)',
-                    borderColor: 'rgba(255, 255, 255, 0.25)',
-                  },
-                ]}
-              >
-                <View style={styles.hamburger}>
-                  <View style={styles.hamburgerBar} />
-                  <View style={styles.hamburgerBar} />
-                  <View style={styles.hamburgerBar} />
-                </View>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setShowLayersMenu((v) => !v);
-                }}
-                style={[
-                  styles.glassPill,
-                  {
-                    backgroundColor: showLayersMenu
-                      ? theme.primary
-                      : themeMode === 'night'
-                        ? 'rgba(15, 23, 42, 0.88)'
-                        : 'rgba(255, 255, 255, 0.92)',
-                    borderColor: showLayersMenu
-                      ? theme.primary
-                      : 'rgba(255,255,255,0.16)',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dropdownTriggerText,
-                    { color: showLayersMenu ? '#FFFFFF' : theme.text },
-                  ]}
-                >
-                  🗺️ Layers ({activeLayers.length}) {showLayersMenu ? '▲' : '▼'}
-                </Text>
-              </Pressable>
-            </View>
-
-            {(liveMileageTracker.active || liveMileageTracker.accumulatedMiles > 0) && (
-              <Pressable
-                onPress={() => onOpenFinder?.('TRIP_LOG')}
-                accessibilityLabel="Open live mileage logger"
-                style={[
-                  styles.glassPill,
-                  {
-                    backgroundColor: liveMileageTracker.active
-                      ? 'rgba(6, 78, 59, 0.92)'
-                      : 'rgba(15, 23, 42, 0.88)',
-                    borderColor: liveMileageTracker.active ? '#34D399' : 'rgba(255,255,255,0.2)',
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dropdownTriggerText,
-                    { color: liveMileageTracker.active ? '#6EE7B7' : '#CBD5E1' },
-                  ]}
-                >
-                  {liveMileageTracker.active ? '● ' : '📏 '}
-                  {formatDistanceLabel(liveMileageTracker.accumulatedMiles, unitMode)}
-                </Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={() => {
-                const order: DutyStatus[] = ['DRIVING', 'ON_DUTY', 'SLEEPER', 'OFF_DUTY'];
-                const next = order[(order.indexOf(dutyStatus) + 1) % order.length];
-                setDutyStatus(next);
-              }}
-              accessibilityLabel="Cycle HOS duty status"
-              style={[
-                styles.glassPill,
-                {
-                  backgroundColor:
-                    themeMode === 'night'
-                      ? 'rgba(15, 23, 42, 0.88)'
-                      : 'rgba(255, 255, 255, 0.92)',
-                  borderColor:
-                    hosRemainingMinutes < 120
-                      ? theme.warning
-                      : 'rgba(255,255,255,0.16)',
-                },
-              ]}
-            >
-              <Text style={[styles.dropdownTriggerText, { color: theme.text }]}>
-                {dutyStatus === 'DRIVING' ? '⏱️' : dutyStatus === 'ON_DUTY' ? '📋' : dutyStatus === 'SLEEPER' ? '🛏️' : '☕'}{' '}
-                {dutyStatus === 'DRIVING' ? `HOS ${hosHours}h ${hosMins}m` : `${dutyStatus.replace('_', ' ')}`}
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-        {arrivalPromptTarget && (
-          <View
-            style={[
-              styles.clearanceBanner,
-              {
-                backgroundColor: '#064E3B',
-                borderWidth: 1.5,
-                borderColor: '#34D399',
-                gap: 8,
-              },
-            ]}
-          >
-            <Text style={styles.clearanceText}>
-              📍 Arrived at {arrivalPromptTarget.label}?
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-              <Pressable
-                onPress={() => {
-                  const arrivedLabel = arrivalPromptTarget.label;
-                  const matchedStop = routeStops.find((s) => s.id === arrivalPromptTarget.id);
-                  const arrivedCoord =
-                    matchedStop ??
-                    destination?.coordinate ??
-                    currentLocation;
-                  const isFuelOrFoodStop =
-                    matchedStop?.kind === 'FUEL' ||
-                    matchedStop?.kind === 'FOOD' ||
-                    fuelStations.some(
-                      (f) =>
-                        haversineMiles(arrivedCoord, {
-                          latitude: f.latitude,
-                          longitude: f.longitude,
-                        }) <= 0.15,
-                    ) ||
-                    restaurants.some(
-                      (r) =>
-                        haversineMiles(arrivedCoord, {
-                          latitude: r.latitude,
-                          longitude: r.longitude,
-                        }) <= 0.15,
-                    );
-                  const finishedLabel = destination?.label ?? arrivalPromptTarget.label;
-                  const finishedMiles = routeResult?.distanceMiles ?? 0;
-                  const truckName = activeProfile?.name ?? 'Truck Rig';
-                  const res = completeCurrentStop();
-                  setArrivalPromptTarget(null);
-                  setDismissedArrivalId(null);
-                  if (res.routeCompleted) {
-                    useLogStore.getState().recordTrip({
-                      destinationLabel: finishedLabel,
-                      distanceMiles: finishedMiles,
-                      truckName,
-                    });
-                  }
-                  if (!isFuelOrFoodStop) {
-                    const existingDock =
-                      deliveries.find(
-                        (d) =>
-                          haversineMiles(arrivedCoord, {
-                            latitude: d.truckEntranceLat,
-                            longitude: d.truckEntranceLng,
-                          }) <= 0.2 ||
-                          d.name.toLowerCase() === arrivedLabel.toLowerCase(),
-                      ) ?? null;
-                    setLoadingZonePrompt({
-                      label: arrivedLabel,
-                      coordinate: arrivedCoord,
-                      existing: existingDock,
-                    });
-                  }
-                  const msg = res.routeCompleted
-                    ? 'Route completed and logged'
-                    : `Proceeding to ${res.nextTargetLabel ?? 'next stop'}`;
-                  speakAlert(msg, voiceAlertsEnabled);
-                }}
-                style={{
-                  backgroundColor: '#16A34A',
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: 10,
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                  {arrivalPromptTarget.isFinal
-                    ? '✓ Confirm Arrival & Finish'
-                    : `✓ Confirm & Next (${routeStops[1]?.label ?? destination?.label ?? 'Next'})`}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setDismissedArrivalId(arrivalPromptTarget.id);
-                  setArrivalPromptTarget(null);
-                }}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.16)',
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 10,
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                  Not Yet
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {loadingZonePrompt && !showLoadingZoneModal && (
-          <View
-            style={[
-              styles.clearanceBanner,
-              {
-                backgroundColor: '#1E293B',
-                borderWidth: 1.5,
-                borderColor: '#38BDF8',
-                gap: 8,
-              },
-            ]}
-          >
-            <Text style={styles.clearanceText}>
-              🏭 Is {loadingZonePrompt.label} a loading zone / dock?
-            </Text>
-            <Text style={{ color: '#CBD5E1', fontSize: 12, textAlign: 'center', fontWeight: '600' }}>
-              {loadingZonePrompt.existing
-                ? `Dock info exists${loadingZonePrompt.existing.dockNumbers ? ` (${loadingZonePrompt.existing.dockNumbers})` : ''} — update if needed.`
-                : 'Add dock doors, lot entry directions, and check-in notes for drivers.'}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-              <Pressable
-                onPress={() => setShowLoadingZoneModal(true)}
-                style={{
-                  backgroundColor: '#0284C7',
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderRadius: 10,
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                  {loadingZonePrompt.existing ? '✏️ Edit Dock Info' : '➕ Add Dock Info'}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setLoadingZonePrompt(null)}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.16)',
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 10,
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                  {loadingZonePrompt.existing ? 'Done' : 'No, Skip'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {isRerouting && destination && (
-          <View
-            style={[
-              styles.clearanceBanner,
-              { backgroundColor: '#1D4ED8', borderColor: '#60A5FA', borderWidth: 1 },
-            ]}
-          >
-            <Text style={styles.clearanceText}>
-              🔄 Off route — recalculating truck route...
-            </Text>
-          </View>
-        )}
-
-        {activeClearanceAlert && (
-          <View style={[styles.clearanceBanner, { backgroundColor: theme.danger }]}>
-            <Text style={styles.clearanceText}>
-              ⚠️ {activeClearanceAlert}
-            </Text>
-          </View>
-        )}
-
-        {(breakDueMinutesRemaining <= hosSettings.lowBreakAlertMinutes ||
-          hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes) && (
-          <View
-            style={[
-              styles.clearanceBanner,
-              {
-                backgroundColor:
-                  hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
-                    ? '#991B1B'
-                    : '#78350F',
-                borderColor: '#F59E0B',
-                borderWidth: 1,
-                gap: 6,
-              },
-            ]}
-          >
-            <Text style={styles.clearanceText}>
-              ⏰{' '}
-              {hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
-                ? `Low HOS drive time (${hosRemainingMinutes}m left)`
-                : `FMCSA 30-min break due in ${breakDueMinutesRemaining}m`}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-              <Pressable
-                onPress={() => onOpenFinder?.('FUEL_FINDER')}
-                style={{ backgroundColor: '#D97706', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>
-                  🅿 Find Parking
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => takeThirtyMinBreak()}
-                style={{ backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
-                  ☕ Log 30m Break
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
-
-        {weatherAlerts[0] &&
-          dismissedWeatherKey !== `${weatherAlerts[0].event}|${weatherAlerts[0].headline}` && (
-            <View
-              style={[
-                styles.clearanceBanner,
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor:
-                    weatherAlerts[0].severity === 'Extreme' || weatherAlerts[0].severity === 'Severe'
-                      ? '#7C2D12'
-                      : '#1E3A8A',
-                },
-              ]}
-            >
-              <Text numberOfLines={2} style={[styles.clearanceText, { flex: 1, textAlign: 'left' }]}>
-                {weatherAlerts[0].isWindOrChainHazard ? '🌬️' : '🌩️'} {weatherAlerts[0].event}: {weatherAlerts[0].headline}
-              </Text>
-              <Pressable
-                onPress={() =>
-                  setDismissedWeatherKey(
-                    `${weatherAlerts[0].event}|${weatherAlerts[0].headline}`,
-                  )
-                }
-                accessibilityLabel="Dismiss weather alert"
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  borderRadius: 8,
-                  backgroundColor: 'rgba(255,255,255,0.16)',
-                }}
-              >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>✕</Text>
-              </Pressable>
-            </View>
-          )}
-
-        {/* Layers Dropdown Menu */}
-        {showLayersMenu && (
-          <View
-            style={[
-              styles.dropdownPanel,
-              styles.layersPanel,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <ScrollView
-              style={{ maxHeight: menuMaxHeight }}
-              keyboardShouldPersistTaps="handled"
-              nestedScrollEnabled
-              showsVerticalScrollIndicator
-              persistentScrollbar
-              contentContainerStyle={{ paddingBottom: 8 }}
-            >
-              <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
-                MAP LAYERS
-              </Text>
-              {FILTER_CHIPS.map((chip) => {
-                const active = activeLayers.includes(chip.key);
-                return (
-                  <Pressable
-                    key={chip.key}
-                    onPress={() => toggleLayer(chip.key)}
-                    style={[
-                      styles.menuItem,
-                      {
-                        backgroundColor: active
-                          ? theme.surfaceElevated
-                          : 'transparent',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      {chip.label}
-                    </Text>
-                    <Text
-                      style={{
-                        color: active ? theme.success : theme.textMuted,
-                        fontWeight: '900',
-                        fontSize: 15,
-                      }}
-                    >
-                      {active ? '✓' : '○'}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Quick Menu Dropdown (Finders, Theme, Route Stops) */}
-        {showQuickMenu && (
-          <View
-            style={[
-              styles.dropdownPanel,
-              styles.quickPanel,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <ScrollView
-              style={{ maxHeight: menuMaxHeight }}
-              keyboardShouldPersistTaps="handled"
-              nestedScrollEnabled
-              showsVerticalScrollIndicator
-              persistentScrollbar
-              contentContainerStyle={{ paddingBottom: 14 }}
-            >
-              <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
-                SETTINGS & TOOLS (SCROLL)
-              </Text>
-              {destination && (
-                <>
-                  <Pressable
-                    onPress={() => {
-                      setShowQuickMenu(false);
-                      setShowLayersMenu(true);
-                    }}
-                    style={styles.menuItem}
-                  >
-                    <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      🗺️ Map Layers ({activeLayers.length})
-                    </Text>
-                  </Pressable>
-                  {activeTargetId && activeTargetLabel && (
-                    <Pressable
-                      onPress={() => {
-                        setShowQuickMenu(false);
-                        setArrivalPromptTarget({
-                          id: activeTargetId,
-                          label: activeTargetLabel,
-                          isFinal: !activeNextStop,
-                        });
-                      }}
-                      style={styles.menuItem}
-                    >
-                      <Text style={[styles.menuItemText, { color: theme.success }]}>
-                        ✓ Confirm Stop Arrival
-                      </Text>
-                    </Pressable>
-                  )}
-                  <Pressable
-                    onPress={() => {
-                      setShowQuickMenu(false);
-                      const shareEtaAction = () => {
-                        const msg = [
-                          fleetSettings.fleetEnabled && (fleetSettings.companyName || fleetSettings.unitNumber)
-                            ? `🚛 ${[fleetSettings.companyName, fleetSettings.unitNumber].filter(Boolean).join(' · ')}`
-                            : '🚛 Truck Route Update',
-                          `Destination: ${destination.label}`,
-                          liveRouteProgress
-                            ? `ETA: ${arrivalTimeLabel} (${liveRouteProgress.remainingDistanceMiles} mi · ${liveRouteProgress.remainingDurationMinutes} min)`
-                            : null,
-                          activeNextStop ? `Next Stop: ${activeNextStop.label}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join('\n');
-                        void Share.share({ message: msg }).catch(() => {});
-                      };
-                      if (!canCommercial) {
-                        setPaywallState({ feature: 'COMMERCIAL_TOOLS', pendingAction: shareEtaAction });
-                        return;
-                      }
-                      shareEtaAction();
-                    }}
-                    style={styles.menuItem}
-                  >
-                    <Text style={[styles.menuItemText, { color: '#93C5FD' }]}>
-                      {canCommercial ? '📤 Share Live ETA' : '📤 Share Live ETA 🔒'}
-                    </Text>
-                  </Pressable>
-                </>
-              )}
-              {(!IS_OWNER_ADMIN_BUILD || authSession?.mode !== 'ADMIN') && (
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    setShowAccountModal(true);
-                  }}
-                  style={[
-                    styles.menuItem,
-                    {
-                      backgroundColor: theme.surfaceElevated,
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.info }]}>
-                    {authSession?.mode === 'FLEET_TRUCK'
-                      ? `🚛  Truck #${authSession.truckNumber} · ${authSession.fleetCode}`
-                      : authSession?.mode === 'USER'
-                        ? `👤  ${authSession.displayName}`
-                        : '🔐  Sign In (User or Fleet #)'}
-                  </Text>
-                </Pressable>
-              )}
-              {IS_OWNER_ADMIN_BUILD && (
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    setShowAdminModal(true);
-                  }}
-                  style={[
-                    styles.menuItem,
-                    {
-                      backgroundColor: theme.surfaceElevated,
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.menuItemText, { color: '#F59E0B' }]}>
-                    🛡️  Admin Controls{' '}
-                    {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· 🔒 Login'}
-                  </Text>
-                </Pressable>
-              )}
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setPaywallState({ feature: null });
-                }}
-                style={[
-                  styles.menuItem,
-                  {
-                    backgroundColor: theme.surfaceElevated,
-                    borderBottomWidth: 1,
-                    borderBottomColor: theme.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.menuItemText, { color: theme.primary }]}>
-                  💎 Plan:{' '}
-                  {subscriptionTier === 'FREE'
-                    ? 'Free Safety (Upgrade)'
-                    : subscriptionTier === 'PRO_DRIVER'
-                      ? 'Pro Driver ✓'
-                      : 'Fleet Pro ✓'}
-                </Text>
-              </Pressable>
-            {onOpenFinder && (
-              <>
-                <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10 }]}>
-                  TOOLS &amp; FINDERS
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder('FUEL_FINDER');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    ⛽  Fuel &amp; Parking List
-                  </Text>
-                </Pressable>
-                {canCommercial && (
-                  <>
-                    <Pressable
-                      onPress={() => {
-                        setShowQuickMenu(false);
-                        onOpenFinder('FOOD_FINDER');
-                      }}
-                      style={styles.menuItem}
-                    >
-                      <Text style={[styles.menuItemText, { color: theme.text }]}>
-                        🍔  Truckers Recommendations
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        setShowQuickMenu(false);
-                        onOpenFinder('DELIVERY_FINDER');
-                      }}
-                      style={styles.menuItem}
-                    >
-                      <Text style={[styles.menuItemText, { color: theme.text }]}>
-                        📦  Delivery Docks
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        setShowQuickMenu(false);
-                        onOpenFinder?.('FLEET_SETTINGS');
-                      }}
-                      style={styles.menuItem}
-                    >
-                      <Text style={[styles.menuItemText, { color: theme.info }]}>
-                        {canFleet
-                          ? `🏢  Fleet Settings${
-                              fleetSettings.fleetEnabled
-                                ? ` (${fleetSettings.companyName || fleetSettings.unitNumber || 'ON'})`
-                                : ''
-                            }`
-                          : '⚙️  Speed, Governor & Policies'}
-                      </Text>
-                    </Pressable>
-                  </>
-                )}
-                <Pressable
-                  onPress={() => {
-                    setShowQuickMenu(false);
-                    onOpenFinder('SERVICES_FINDER');
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.text }]}>
-                    🛠️  Services
-                  </Text>
-                </Pressable>
-                {canIfta && (
-                  <Pressable
-                    onPress={() => {
-                      setShowQuickMenu(false);
-                      onOpenFinder('TRIP_LOG');
-                    }}
-                    style={styles.menuItem}
-                  >
-                    <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      📒  Mileage Logger &amp; IFTA
-                    </Text>
-                  </Pressable>
-                )}
-              </>
-            )}
-
-            <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 }]}>
-              PREFERENCES
-            </Text>
-
-            <Pressable
-              onPress={() => cycleThemePreference()}
-              onLongPress={() => toggleTheme()}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.text }]}>
-                {themePreference === 'auto'
-                  ? `🌅  Theme: Auto (${themeMode === 'day' ? 'Day' : 'Night'})`
-                  : themeMode === 'night'
-                    ? '🌙  Theme: Night'
-                    : '☀️  Theme: Day'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => toggleVoiceAlerts()}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.text }]}>
-                {voiceAlertsEnabled ? '🔊  Voice Alerts: ON' : '🔇  Voice Alerts: OFF'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => toggleUnitMode()}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.text }]}>
-                {unitMode === 'METRIC'
-                  ? '🍁  Units: Metric (KM/H · km)'
-                  : '🇺🇸  Units: US (MPH · mi)'}
-              </Text>
-            </Pressable>
-
-            {destination && canMultiStop && (
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setOpenPlanMode(true);
-                  setShowDestinationModal(true);
-                }}
-                style={styles.menuItem}
-              >
-                <Text style={[styles.menuItemText, { color: theme.success }]}>
-                  🗺️  Plan Route &amp; Diesel Stops
-                </Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setShowHosSettings(true);
-              }}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.text }]}>
-                ⏱️  HOS Settings ({hosHours}h {hosMins}m)
-              </Text>
-            </Pressable>
-
-            {canOffline && (
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setShowOfflineZones(true);
-                }}
-                style={styles.menuItem}
-              >
-                <Text style={[styles.menuItemText, { color: theme.text }]}>
-                  📥  Offline Zones ({offlineZones.length})
-                </Text>
-              </Pressable>
-            )}
-
-            <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 }]}>
-              SUPPORT
-            </Text>
-
-            {authSession?.mode === 'ADMIN' && (
-              <Pressable
-                onPress={() => {
-                  setShowQuickMenu(false);
-                  setShowCloudSettings(true);
-                }}
-                style={styles.menuItem}
-              >
-                <Text style={[styles.menuItemText, { color: theme.info }]}>
-                  🔑  API Keys &amp; Cloud Sync
-                </Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setShowFeedbackModal(true);
-              }}
-              style={styles.menuItem}
-            >
-              <Text style={[styles.menuItemText, { color: theme.info }]}>
-                💬  App Feedback &amp; Bugs
-              </Text>
-            </Pressable>
-
-            <View style={[styles.stopsSection, { borderTopColor: theme.border }]}>
-              <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
-                SYNC: {isFirebaseConfigured() ? 'CLOUD READY' : 'LOCAL ONLY'}
-                {pendingSyncCount > 0 ? ` (${pendingSyncCount} QUEUED)` : ''}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border }}>
-                <Image
-                  source={require('../assets/community-logo.png')}
-                  style={{ width: 42, height: 42 }}
-                  resizeMode="contain"
-                />
-                <View>
-                  <Text style={{ color: theme.text, fontSize: 13, fontWeight: '900' }}>
-                    Community Trucker
-                  </Text>
-                  <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
-                    KB Software Productions · v1.1.0
-                  </Text>
-                </View>
-              </View>
-              {destination && (
-                <Pressable
-                  onPress={() => {
-                    setDestination(null);
-                    setShowQuickMenu(false);
-                  }}
-                  style={styles.menuItem}
-                >
-                  <Text style={[styles.menuItemText, { color: theme.danger }]}>
-                    ✕ End Active Route
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-
-            {routeStops.length > 0 && (
-              <View style={[styles.stopsSection, { borderTopColor: theme.border }]}>
-                <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
-                  ROUTE STOPS (TAP TO REMOVE)
-                </Text>
-                {routeStops.map((stop) => (
-                  <Pressable
-                    key={stop.id}
-                    onPress={() => removeRouteStop(stop.id)}
-                    style={styles.menuItem}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.menuItemText, { color: theme.text, flex: 1 }]}
-                    >
-                      📍 {stop.label}
-                    </Text>
-                    <Text style={{ color: theme.danger, fontWeight: '900' }}>✕</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-            </ScrollView>
-          </View>
-        )}
-      </View>
-
-      {/* Map Zoom, Follow & Layers Rail (Left edge when routing like Garmin; Right edge in Free Drive) */}
-      {!selectedItem && !showQuickMenu && !showLayersMenu && (
-        <View
-          style={[
-            styles.mapControls,
+        <LeafletMap
+          onRoadName={setTileRoadName}
+          ref={mapRef}
+          initialLat={currentLocation.latitude}
+          initialLng={currentLocation.longitude}
+          currentLocation={displayNavLocation}
+          heading={displayNavHeading}
+          themeMode={themeMode}
+          routePolyline={routeResult?.polyline ?? []}
+          safetySegments={visibleSafetySegments}
+          fuelStations={visibleFuel}
+          restaurants={visibleRestaurants}
+          deliveries={visibleDeliveries}
+          hazards={visibleHazards}
+          services={visibleServices}
+          roadSigns={showSigns ? mergedSigns : []}
+          houseNumbers={[]}
+          activeTruckHeightInches={activeProfile?.heightInches}
+          currentRoadLabel={liveRoadName}
+          followMode={followMode}
+          speedMph={currentSpeedMph}
+          nextTurnDistanceMiles={
             destination
+              ? (activeNavigationTurn?.distanceMiles ?? routeResult?.nextTurnDistanceMiles ?? null)
+              : null
+          }
+          hasActiveRoute={Boolean(destination)}
+          activeTurn={
+            destination && activeNavigationTurn
               ? {
-                  left: Math.max(10, hudInsets.horizontal),
-                  right: undefined,
-                  bottom: windowWidth >= 560 ? 100 : 154,
-                  gap: 6,
+                  coordinate: activeNavigationTurn.coordinate,
+                  arrow: activeNavigationTurn.arrow,
                 }
-              : { right: Math.max(14, hudInsets.horizontal + 6) },
-          ]}
-          pointerEvents="box-none"
-        >
-          <Pressable
-            onPress={() => mapRef.current?.zoomIn()}
-            accessibilityLabel="Zoom in"
-            style={[
-              destination ? styles.garminRailBtn : styles.controlBtn,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <Text style={[styles.controlText, destination && { fontSize: 18 }, { color: theme.text }]}>+</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => mapRef.current?.zoomOut()}
-            accessibilityLabel="Zoom out"
-            style={[
-              destination ? styles.garminRailBtn : styles.controlBtn,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <Text style={[styles.controlText, destination && { fontSize: 18 }, { color: theme.text }]}>−</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              setFollowMode(true);
-              mapRef.current?.recenter();
-            }}
-            accessibilityLabel={
-              followMode ? 'Following vehicle (tap to recenter)' : 'Resume vehicle follow mode'
+              : null
+          }
+          onUserPan={() => setFollowMode(false)}
+          onSelectFuel={(id) => {
+            const item = visibleFuel.find((f) => f.id === id);
+            if (item) setSelectedItem({ kind: 'FUEL', item });
+          }}
+          onSelectFood={(id) => {
+            const item = restaurants.find((r) => r.id === id);
+            if (item) setSelectedItem({ kind: 'FOOD', item });
+          }}
+          onSelectDelivery={(id) => {
+            const item = deliveries.find((d) => d.id === id);
+            if (item) setSelectedItem({ kind: 'DELIVERY', item });
+          }}
+          onSelectHazard={(id) => {
+            const item = hazards.find((h) => h.id === id);
+            if (item) setSelectedItem({ kind: 'HAZARD', item });
+          }}
+          onSelectService={(id) => {
+            const item = services.find((s) => s.id === id);
+            if (item) setSelectedItem({ kind: 'SERVICE', item });
+          }}
+          onSelectSegment={(segmentId) => {
+            const seg = segments[segmentId];
+            if (seg) {
+              setActiveSafetySegment(seg);
+              setShowSafetyModal(true);
             }
-            style={[
-              destination ? styles.garminRailBtn : styles.controlBtn,
-              {
-                backgroundColor: followMode ? '#2E7D32' : theme.surface,
-                borderColor: followMode ? '#4ADE80' : theme.border,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.controlText,
-                destination && { fontSize: 16 },
-                { color: followMode ? '#FFFFFF' : theme.info },
-              ]}
-            >
-              {followMode ? '🧭' : '⌖'}
-            </Text>
-          </Pressable>
-          {destination && (
-            <Pressable
-              onPress={() => {
-                setShowQuickMenu(false);
-                setShowLayersMenu((v) => !v);
-              }}
-              accessibilityLabel="Toggle map layers"
-              style={[
-                styles.garminRailBtn,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-            >
-              <Text style={{ fontSize: 15 }}>🗺️</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-
-      {/* Garmin Bottom Driving Strip (when routing) */}
-      {!selectedItem && destination && (
+          }}
+          onCenterChange={(latitude, longitude, angle) => {
+            setBearing(angle || 0);
+            setCenterCoord({ latitude, longitude });
+          }}
+          onMapPress={() => {
+            setSelectedItem(null);
+            setShowLayersMenu(false);
+            setShowQuickMenu(false);
+          }}
+        />
+      </View>
+      {!selectedItem && !menuOpen && (
         <View
           style={[
-            styles.garminBottomWrap,
-            {
-              left: Math.max(10, hudInsets.horizontal),
-              right: Math.max(10, hudInsets.horizontal),
-            },
+            styles.dock,
+            { paddingBottom: insets.bottom, paddingHorizontal: Math.max(0, edge - 12) },
           ]}
-          pointerEvents="box-none"
+          onLayout={({ nativeEvent }) => setDockHeight(nativeEvent.layout.height)}
         >
-          {/* Compact hazard / road shield report buttons right above bottom-right card */}
-          <View style={styles.garminQuickReportRow} pointerEvents="box-none">
-            <Pressable
-              onPress={() => {
-                setActiveSafetySegment(null);
-                setShowSafetyModal(true);
-              }}
-              accessibilityLabel="Report bad truck road"
-              style={[
-                styles.garminMiniFab,
-                {
-                  backgroundColor:
-                    themeMode === 'night'
-                      ? 'rgba(17, 24, 39, 0.92)'
-                      : theme.surface,
-                  borderColor: theme.border,
-                },
-              ]}
-            >
-              <Text style={{ fontSize: 16 }}>🛡️</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setShowHazardModal(true)}
-              accessibilityLabel="Report road hazard"
-              style={[
-                styles.garminMiniFab,
-                { backgroundColor: '#F59E0B', borderColor: '#FFFFFF' },
-              ]}
-            >
-              <Text style={{ fontSize: 16 }}>⚠️</Text>
-            </Pressable>
-          </View>
-
-          {windowWidth < 560 && (
-            <View style={{ alignItems: 'center', marginBottom: 6 }} pointerEvents="box-none">
-              <View
-                style={[
-                  styles.roadNameCenterPill,
-                  {
-                    backgroundColor:
-                      themeMode === 'night'
-                        ? 'rgba(15, 23, 42, 0.94)'
-                        : 'rgba(255, 255, 255, 0.96)',
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.roadNameCenterText, { color: theme.text }]}
-                >
-                  {liveRoadName || activeTargetLabel}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <View style={styles.garminBottomRow} pointerEvents="box-none">
-            <Pressable
-              accessibilityLabel="Open truck profiles"
-              onPress={() => {
-                setShowLayersMenu(false);
-                setShowQuickMenu(false);
-                onOpenTruckProfiles?.();
-              }}
-            >
+          <DriveDock
+            speed={
               <SpeedLimitHUD
                 currentSpeedMph={currentSpeedMph}
                 truckSpeedLimitMph={nearbySpeedLimit}
                 governedSpeedMph={activeCompanyGovernorMph}
                 unitMode={unitMode}
-                garminStyle
-                theme={theme}
               />
-            </Pressable>
-
-            {windowWidth >= 560 && (
-              <View
-                style={[
-                  styles.roadNameCenterPill,
-                  {
-                    backgroundColor:
-                      themeMode === 'night'
-                        ? 'rgba(15, 23, 42, 0.94)'
-                        : 'rgba(255, 255, 255, 0.96)',
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.roadNameCenterText, { color: theme.text }]}
-                >
-                  {liveRoadName || activeTargetLabel}
-                </Text>
-              </View>
-            )}
-
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 6 }}>
-              <Pressable
-                accessibilityLabel="Open route turn list"
-                onPress={() => {
-                  if (routeResult?.steps && routeResult.steps.length > 0) {
-                    setShowTurnsModal(true);
-                  } else {
-                    setShowDestinationModal(true);
+            }
+            road={
+              liveRoadName ||
+              tileRoadName ||
+              activeTargetLabel ||
+              (region ? region + ' roads' : 'On the road')
+            }
+            mode={destination ? 'On route' : 'Free drive'}
+            profile={activeProfile}
+            hos={hosHours + 'h ' + hosMins + 'm'}
+            low={lowHos}
+            openProfile={() => onOpenTruckProfiles?.()}
+            openHos={() => setShowHosSettings(true)}
+            openRoad={destination ? openTurns : openSearch}
+            report={() => setShowHazardModal(true)}
+            trip={
+              destination
+                ? {
+                    eta: arrivalTimeLabel,
+                    duration:
+                      duration == null
+                        ? 'Calculating'
+                        : Math.floor(duration / 60) + 'h ' + (duration % 60) + 'm',
+                    distance: liveRouteProgress
+                      ? formatDistanceLabel(liveRouteProgress.remainingDistanceMiles, unitMode)
+                      : '–',
+                    end: () => setDestination(null),
                   }
-                }}
-                style={[
-                  styles.garminRightDock,
-                  {
-                    backgroundColor:
-                      themeMode === 'night'
-                        ? 'rgba(15, 23, 42, 0.95)'
-                        : 'rgba(255, 255, 255, 0.97)',
-                    borderColor:
-                      themeMode === 'night'
-                        ? 'rgba(255,255,255,0.18)'
-                        : theme.border,
-                  },
-                ]}
-              >
-                <View style={styles.etaGrid}>
-                  <View style={styles.etaCol}>
-                    <Text style={[styles.garminMetricVal, { color: theme.text }]}>
-                      {liveRouteProgress
-                        ? convertMilesToDisplay(
-                            liveRouteProgress.remainingDistanceMiles,
-                            unitMode,
-                            1,
-                          )
-                        : '--'}
-                    </Text>
-                    <Text style={[styles.garminMetricLbl, { color: theme.textMuted }]}>
-                      {getDistanceUnitLabel(unitMode)}
-                    </Text>
-                  </View>
-                  <View style={styles.etaCol}>
-                    <Text style={[styles.garminMetricVal, { color: '#22C55E' }]}>
-                      {liveRouteProgress
-                        ? `${liveRouteProgress.remainingDurationMinutes}m`
-                        : '--'}
-                    </Text>
-                    <Text style={[styles.garminMetricLbl, { color: theme.textMuted }]}>
-                      Arrive In
-                    </Text>
-                  </View>
-                  <View style={styles.etaCol}>
-                    <Text style={[styles.garminMetricVal, { color: theme.text }]}>
-                      {arrivalTimeLabel}
-                    </Text>
-                    <Text style={[styles.garminMetricLbl, { color: theme.textMuted }]}>
-                      Arrival
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setDestination(null)}
-                accessibilityLabel="End route"
-                style={[
-                  styles.garminEndBtn,
-                  {
-                    backgroundColor:
-                      themeMode === 'night'
-                        ? 'rgba(15, 23, 42, 0.95)'
-                        : 'rgba(255, 255, 255, 0.97)',
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text style={{ color: theme.text, fontWeight: '900', fontSize: 15 }}>✕</Text>
-              </Pressable>
-            </View>
-          </View>
+                : undefined
+            }
+          />
         </View>
       )}
+      {!selectedItem && !menuOpen && (
+        <View style={{ position: 'absolute', right: edge, bottom: dockHeight + 16 }}>
+          <ZoomRail
+            theme={theme}
+            compact={compact}
+            following={followMode}
+            zoomIn={() => mapRef.current?.zoomIn()}
+            zoomOut={() => mapRef.current?.zoomOut()}
+            recenter={() => {
+              setFollowMode(true);
+              mapRef.current?.recenter();
+            }}
+          />
+        </View>
+      )}
+      {menuOpen && (
+        <Pressable
+          accessibilityLabel="Close menu"
+          onPress={closeMenus}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(26,26,22,0.36)' }]}
+        />
+      )}
+      {!selectedItem && (
+        <View
+          pointerEvents="box-none"
+          style={{ position: 'absolute', top, left: edge, right: edge, gap: 10 }}
+        >
+          <DriveBar
+            theme={theme}
+            menu={showQuickMenu}
+            layers={showLayersMenu}
+            count={activeLayers.length}
+            onMenu={() => {
+              setShowLayersMenu(false);
+              setShowQuickMenu((v) => !v);
+            }}
+            onLayers={() => {
+              setShowQuickMenu(false);
+              setShowLayersMenu((v) => !v);
+            }}
+            onSearch={destination ? openTurns : openSearch}
+            instruction={
+              destination
+                ? activeNavigationTurn?.instruction ||
+                  routeResult?.nextTurnInstruction ||
+                  activeTargetLabel ||
+                  'Routing…'
+                : undefined
+            }
+            turn={activeNavigationTurn?.arrow ?? routeResult?.nextTurnArrow}
+            distance={
+              destination && activeTurnDistanceMiles != null
+                ? formatDistanceLabel(activeTurnDistanceMiles, unitMode)
+                : undefined
+            }
+          />
+          {!menuOpen && (
+            <View
+              pointerEvents="box-none"
+              style={{ flexDirection: 'row', gap: 8, marginRight: compact ? 155 : 52 }}
+            >
+              <Compass
+                bearing={bearing}
+                reset={() => {
+                  setFollowMode(false);
+                  mapRef.current?.northUp();
+                }}
+              />
+              {(alerts || isApproachingIntersection) && (
+                <ScrollView
+                  style={{
+                    maxHeight: Math.max(88, windowHeight - top - dockHeight - 110),
+                    flex: 1,
+                  }}
+                  contentContainerStyle={{ gap: 6 }}
+                >
+                  {isApproachingIntersection && (
+                    <View style={styles.lanes}>
+                      {activeTurnLanes.map((lane, index) => (
+                        <Text
+                          key={index}
+                          style={{
+                            fontSize: 24,
+                            fontWeight: '900',
+                            color: lane.valid ? p.orange : p.linen,
+                          }}
+                        >
+                          {lane.arrow}
+                        </Text>
+                      ))}
+                    </View>
+                  )}
+                  {arrivalPromptTarget && (
+                    <View
+                      style={[
+                        styles.clearanceBanner,
+                        {
+                          backgroundColor: '#2C2C26',
+                          borderWidth: 1.5,
+                          borderColor: '#C9C59D',
+                          gap: 8,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.clearanceText}>
+                        Arrived at {arrivalPromptTarget.label}?
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Pressable
+                          onPress={() => {
+                            const arrivedLabel = arrivalPromptTarget.label;
+                            const matchedStop = routeStops.find(
+                              (s) => s.id === arrivalPromptTarget.id,
+                            );
+                            const arrivedCoord =
+                              matchedStop ?? destination?.coordinate ?? currentLocation;
+                            const isFuelOrFoodStop =
+                              matchedStop?.kind === 'FUEL' ||
+                              matchedStop?.kind === 'FOOD' ||
+                              fuelStations.some(
+                                (f) =>
+                                  haversineMiles(arrivedCoord, {
+                                    latitude: f.latitude,
+                                    longitude: f.longitude,
+                                  }) <= 0.15,
+                              ) ||
+                              restaurants.some(
+                                (r) =>
+                                  haversineMiles(arrivedCoord, {
+                                    latitude: r.latitude,
+                                    longitude: r.longitude,
+                                  }) <= 0.15,
+                              );
+                            const finishedLabel = destination?.label ?? arrivalPromptTarget.label;
+                            const finishedMiles = routeResult?.distanceMiles ?? 0;
+                            const truckName = activeProfile?.name ?? 'Truck Rig';
+                            const res = completeCurrentStop();
+                            setArrivalPromptTarget(null);
+                            setDismissedArrivalId(null);
+                            if (res.routeCompleted) {
+                              useLogStore.getState().recordTrip({
+                                destinationLabel: finishedLabel,
+                                distanceMiles: finishedMiles,
+                                truckName,
+                              });
+                            }
+                            if (!isFuelOrFoodStop) {
+                              const existingDock =
+                                deliveries.find(
+                                  (d) =>
+                                    haversineMiles(arrivedCoord, {
+                                      latitude: d.truckEntranceLat,
+                                      longitude: d.truckEntranceLng,
+                                    }) <= 0.2 ||
+                                    d.name.toLowerCase() === arrivedLabel.toLowerCase(),
+                                ) ?? null;
+                              setLoadingZonePrompt({
+                                label: arrivedLabel,
+                                coordinate: arrivedCoord,
+                                existing: existingDock,
+                              });
+                            }
+                            const msg = res.routeCompleted
+                              ? 'Route completed and logged'
+                              : `Proceeding to ${res.nextTargetLabel ?? 'next stop'}`;
+                            speakAlert(msg, voiceAlertsEnabled);
+                          }}
+                          style={{
+                            backgroundColor: '#3E613B',
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
+                            {arrivalPromptTarget.isFinal
+                              ? '✓ Confirm Arrival & Finish'
+                              : `✓ Confirm & Next (${routeStops[1]?.label ?? destination?.label ?? 'Next'})`}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            setDismissedArrivalId(arrivalPromptTarget.id);
+                            setArrivalPromptTarget(null);
+                          }}
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.16)',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 13 }}>
+                            Not Yet
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
 
-      {/* Free Drive Bottom-Left Speedometer + Dock */}
-      {!selectedItem && !destination && (
-        <View style={styles.bottomStack} pointerEvents="box-none">
-          <View style={styles.speedRow} pointerEvents="box-none">
-            <SpeedLimitHUD
-              currentSpeedMph={currentSpeedMph}
-              truckSpeedLimitMph={nearbySpeedLimit}
-              governedSpeedMph={activeCompanyGovernorMph}
-              unitMode={unitMode}
-              theme={theme}
-            />
-          </View>
+                  {loadingZonePrompt && !showLoadingZoneModal && (
+                    <View
+                      style={[
+                        styles.clearanceBanner,
+                        {
+                          backgroundColor: '#2C2C26',
+                          borderWidth: 1.5,
+                          borderColor: '#FE6C16',
+                          gap: 8,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.clearanceText}>
+                        Is {loadingZonePrompt.label} a loading zone / dock?
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#CBC3B3',
+                          fontSize: 12,
+                          textAlign: 'center',
+                          fontWeight: '600',
+                        }}
+                      >
+                        {loadingZonePrompt.existing
+                          ? `Dock info exists${loadingZonePrompt.existing.dockNumbers ? ` (${loadingZonePrompt.existing.dockNumbers})` : ''} — update if needed.`
+                          : 'Add dock doors, lot entry directions, and check-in notes for drivers.'}
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Pressable
+                          onPress={() => setShowLoadingZoneModal(true)}
+                          style={{
+                            backgroundColor: '#A73D09',
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
+                            {loadingZonePrompt.existing ? 'Edit Dock Info' : '➕ Add Dock Info'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => setLoadingZonePrompt(null)}
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.16)',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 13 }}>
+                            {loadingZonePrompt.existing ? 'Done' : 'No, Skip'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
 
-          <View style={styles.fabRow} pointerEvents="box-none">
-            <Pressable
-              accessibilityLabel="Open truck profiles"
-              onPress={() => {
-                setShowLayersMenu(false);
-                setShowQuickMenu(false);
-                onOpenTruckProfiles?.();
-              }}
+                  {isRerouting && destination && (
+                    <View
+                      style={[
+                        styles.clearanceBanner,
+                        { backgroundColor: '#A73D09', borderColor: '#FE6C16', borderWidth: 1 },
+                      ]}
+                    >
+                      <Text style={styles.clearanceText}>
+                        Off route — recalculating truck route...
+                      </Text>
+                    </View>
+                  )}
+
+                  {activeClearanceAlert && (
+                    <View style={[styles.clearanceBanner, { backgroundColor: theme.danger }]}>
+                      <Text style={styles.clearanceText}>{activeClearanceAlert}</Text>
+                    </View>
+                  )}
+
+                  {(breakDueMinutesRemaining <= hosSettings.lowBreakAlertMinutes ||
+                    hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes) && (
+                    <View
+                      style={[
+                        styles.clearanceBanner,
+                        {
+                          backgroundColor:
+                            hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
+                              ? '#A83224'
+                              : '#2C2C26',
+                          borderColor: '#FFBF32',
+                          borderWidth: 1,
+                          gap: 6,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.clearanceText}>
+                        {' '}
+                        {hosRemainingMinutes <= hosSettings.lowDriveAlertMinutes
+                          ? `Low HOS drive time (${hosRemainingMinutes}m left)`
+                          : `FMCSA 30-min break due in ${breakDueMinutesRemaining}m`}
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Pressable
+                          onPress={() => onOpenFinder?.('FUEL_FINDER')}
+                          style={{
+                            backgroundColor: '#A73D09',
+                            paddingHorizontal: 12,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>
+                            Find Parking
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => takeThirtyMinBreak()}
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.18)',
+                            paddingHorizontal: 12,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 12 }}>
+                            Log 30m Break
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+
+                  {weatherAlerts[0] &&
+                    dismissedWeatherKey !==
+                      `${weatherAlerts[0].event}|${weatherAlerts[0].headline}` && (
+                      <View
+                        style={[
+                          styles.clearanceBanner,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            backgroundColor:
+                              weatherAlerts[0].severity === 'Extreme' ||
+                              weatherAlerts[0].severity === 'Severe'
+                                ? '#2C2C26'
+                                : '#1A1A16',
+                          },
+                        ]}
+                      >
+                        <Text
+                          numberOfLines={2}
+                          style={[styles.clearanceText, { flex: 1, textAlign: 'left' }]}
+                        >
+                          {weatherAlerts[0].event}: {weatherAlerts[0].headline}
+                        </Text>
+                        <Pressable
+                          onPress={() =>
+                            setDismissedWeatherKey(
+                              `${weatherAlerts[0].event}|${weatherAlerts[0].headline}`,
+                            )
+                          }
+                          accessibilityLabel="Dismiss weather alert"
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            borderRadius: 8,
+                            backgroundColor: 'rgba(255,255,255,0.16)',
+                          }}
+                        >
+                          <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>
+                            ✕
+                          </Text>
+                        </Pressable>
+                      </View>
+                    )}
+                </ScrollView>
+              )}
+            </View>
+          )}
+          {/* Layers Dropdown Menu */}
+          {showLayersMenu && (
+            <View
               style={[
-                styles.etaDock,
-                {
-                  backgroundColor:
-                    themeMode === 'night'
-                      ? 'rgba(15, 23, 42, 0.94)'
-                      : 'rgba(255, 255, 255, 0.96)',
-                  borderColor:
-                    themeMode === 'night'
-                      ? 'rgba(255,255,255,0.16)'
-                      : theme.border,
-                },
+                styles.dropdownPanel,
+                styles.layersPanel,
+                { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
             >
-              <View style={styles.etaGrid}>
-                <View style={styles.etaCol}>
-                  <Text style={[styles.etaBig, { color: theme.text }]}>
-                    {destination ? arrivalTimeLabel : 'Free'}
-                  </Text>
-                  <Text style={[styles.etaLabel, { color: theme.textMuted }]}>
-                    {destination ? 'arrival' : 'drive'}
-                  </Text>
-                </View>
-                <View style={styles.etaCol}>
-                  <Text style={[styles.etaBig, { color: '#4ADE80' }]}>
-                    {destination && liveRouteProgress
-                      ? liveRouteProgress.remainingDurationMinutes
-                      : `${hosHours}h`}
-                  </Text>
-                  <Text style={[styles.etaLabel, { color: theme.textMuted }]}>
-                    {destination ? 'min.' : 'HOS left'}
-                  </Text>
-                </View>
-                <View style={styles.etaCol}>
-                  <Text style={[styles.etaBig, { color: theme.text }]}>
-                    {destination && liveRouteProgress
-                      ? convertMilesToDisplay(liveRouteProgress.remainingDistanceMiles, unitMode, 1)
-                      : liveMileageTracker.active || liveMileageTracker.accumulatedMiles > 0
-                        ? convertMilesToDisplay(liveMileageTracker.accumulatedMiles, unitMode, 1)
-                        : activeProfile
-                          ? formatInchesToFeetInches(activeProfile.heightInches)
-                          : 'Rig'}
-                  </Text>
-                  <Text style={[styles.etaLabel, { color: theme.textMuted }]}>
-                    {destination
-                      ? `${getDistanceUnitLabel(unitMode)} left`
-                      : liveMileageTracker.active || liveMileageTracker.accumulatedMiles > 0
-                        ? `live ${getDistanceUnitLabel(unitMode)}`
-                        : 'height'}
-                  </Text>
-                </View>
-              </View>
-            </Pressable>
-
-            <View style={styles.bottomActions}>
-              <Pressable
-                onPress={() => {
-                  setActiveSafetySegment(null);
-                  setShowSafetyModal(true);
-                }}
-                accessibilityLabel="Report bad truck road"
-                style={[
-                  styles.roundActionBtn,
-                  {
-                    backgroundColor:
-                      themeMode === 'night'
-                        ? 'rgba(17, 24, 39, 0.94)'
-                        : theme.surface,
-                    borderColor: 'rgba(255,255,255,0.18)',
-                  },
-                ]}
+              <ScrollView
+                style={{ maxHeight: menuMaxHeight }}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                showsVerticalScrollIndicator
+                persistentScrollbar
+                contentContainerStyle={{ paddingBottom: 8 }}
               >
-                <Text style={styles.roundActionIcon}>🛡️</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setShowHazardModal(true)}
-                accessibilityLabel="Report road hazard"
-                style={[styles.wazeReportFab, { backgroundColor: '#F59E0B' }]}
-              >
-                <Text style={styles.wazeReportIcon}>⚠️</Text>
-              </Pressable>
+                <Text style={[styles.panelHeader, { color: theme.textMuted }]}>MAP LAYERS</Text>
+                {FILTER_CHIPS.map((chip) => {
+                  const active = activeLayers.includes(chip.key);
+                  return (
+                    <Pressable
+                      key={chip.key}
+                      onPress={() => toggleLayer(chip.key)}
+                      style={[
+                        styles.menuItem,
+                        {
+                          backgroundColor: active ? theme.surfaceElevated : 'transparent',
+                        },
+                      ]}
+                    >
+                      <Icon
+                        name={chip.icon}
+                        size={22}
+                        color={active ? theme.link : theme.textMuted}
+                      />
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>{chip.label}</Text>
+                      <Text
+                        style={{
+                          color: active ? theme.link : theme.textMuted,
+                          fontWeight: '900',
+                          fontSize: 15,
+                        }}
+                      >
+                        {active ? '✓' : '○'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             </View>
-          </View>
+          )}
+
+          {/* Quick Menu Dropdown (Finders, Theme, Route Stops) */}
+          {showQuickMenu && (
+            <View
+              style={[
+                styles.dropdownPanel,
+                styles.quickPanel,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <ScrollView
+                style={{ maxHeight: menuMaxHeight }}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                showsVerticalScrollIndicator
+                persistentScrollbar
+                contentContainerStyle={{ paddingBottom: 14 }}
+              >
+                <Text style={[styles.panelHeader, { color: theme.textMuted }]}>DRIVER MENU</Text>
+                <Pressable style={styles.menuItem} onPress={openSearch}>
+                  <Icon name="magnify" size={23} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>
+                    Find a destination
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={styles.menuItem}
+                  onPress={() => {
+                    closeMenus();
+                    onOpenTruckProfiles?.();
+                  }}
+                >
+                  <Icon name="truck-outline" size={23} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>Truck profiles</Text>
+                </Pressable>
+                {destination && (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        setShowLayersMenu(true);
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Icon name="map-outline" size={22} color={theme.link} />
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>
+                        Map Layers ({activeLayers.length})
+                      </Text>
+                    </Pressable>
+                    {activeTargetId && activeTargetLabel && (
+                      <Pressable
+                        onPress={() => {
+                          setShowQuickMenu(false);
+                          setArrivalPromptTarget({
+                            id: activeTargetId,
+                            label: activeTargetLabel,
+                            isFinal: !activeNextStop,
+                          });
+                        }}
+                        style={styles.menuItem}
+                      >
+                        <Icon name="check-circle-outline" size={22} color={theme.link} />
+                        <Text style={[styles.menuItemText, { color: theme.positive }]}>
+                          Confirm arrival
+                        </Text>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        const shareEtaAction = () => {
+                          const msg = [
+                            fleetSettings.fleetEnabled &&
+                            (fleetSettings.companyName || fleetSettings.unitNumber)
+                              ? `${[fleetSettings.companyName, fleetSettings.unitNumber].filter(Boolean).join(' · ')}`
+                              : 'Truck Route Update',
+                            `Destination: ${destination.label}`,
+                            liveRouteProgress
+                              ? `ETA: ${arrivalTimeLabel} (${liveRouteProgress.remainingDistanceMiles} mi · ${liveRouteProgress.remainingDurationMinutes} min)`
+                              : null,
+                            activeNextStop ? `Next Stop: ${activeNextStop.label}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join('\n');
+                          void Share.share({ message: msg }).catch(() => {});
+                        };
+                        if (!canCommercial) {
+                          setPaywallState({
+                            feature: 'COMMERCIAL_TOOLS',
+                            pendingAction: shareEtaAction,
+                          });
+                          return;
+                        }
+                        shareEtaAction();
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Icon name="share-outline" size={22} color={theme.link} />
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>
+                        {canCommercial ? 'Share Live ETA' : 'Share Live ETA · Pro'}
+                      </Text>
+                    </Pressable>
+                  </>
+                )}
+                {(!IS_OWNER_ADMIN_BUILD || authSession?.mode !== 'ADMIN') && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      setShowAccountModal(true);
+                    }}
+                    style={[
+                      styles.menuItem,
+                      {
+                        backgroundColor: theme.surfaceElevated,
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <Icon name="account-circle-outline" size={22} color={theme.link} />
+                    <Text style={[styles.menuItemText, { color: theme.link }]}>
+                      {authSession?.mode === 'FLEET_TRUCK'
+                        ? `Truck #${authSession.truckNumber} · ${authSession.fleetCode}`
+                        : authSession?.mode === 'USER'
+                          ? `${authSession.displayName}`
+                          : 'Sign in'}
+                    </Text>
+                  </Pressable>
+                )}
+                {IS_OWNER_ADMIN_BUILD && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      setShowAdminModal(true);
+                    }}
+                    style={[
+                      styles.menuItem,
+                      {
+                        backgroundColor: theme.surfaceElevated,
+                        borderBottomWidth: 1,
+                        borderBottomColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <Icon name="shield-outline" size={22} color={theme.link} />
+                    <Text style={[styles.menuItemText, { color: theme.link }]}>
+                      Admin Controls{' '}
+                      {authSession?.mode === 'ADMIN' ? `(${subscriptionTier})` : '· Login'}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => {
+                    setShowQuickMenu(false);
+                    setPaywallState({ feature: null });
+                  }}
+                  style={[
+                    styles.menuItem,
+                    {
+                      backgroundColor: theme.surfaceElevated,
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Icon name="layers-triple-outline" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.link }]}>
+                    Plan ·{' '}
+                    {subscriptionTier === 'FREE'
+                      ? 'Free Safety (Upgrade)'
+                      : subscriptionTier === 'PRO_DRIVER'
+                        ? 'Pro Driver ✓'
+                        : 'Fleet Pro ✓'}
+                  </Text>
+                </Pressable>
+                {onOpenFinder && (
+                  <>
+                    <Text style={[styles.panelHeader, { color: theme.textMuted, marginTop: 10 }]}>
+                      TOOLS &amp; FINDERS
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        onOpenFinder('FUEL_FINDER');
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Icon name="gas-station-outline" size={22} color={theme.link} />
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>
+                        Fuel &amp; parking
+                      </Text>
+                    </Pressable>
+                    {canCommercial && (
+                      <>
+                        <Pressable
+                          onPress={() => {
+                            setShowQuickMenu(false);
+                            onOpenFinder('FOOD_FINDER');
+                          }}
+                          style={styles.menuItem}
+                        >
+                          <Icon name="silverware-fork-knife" size={22} color={theme.link} />
+                          <Text style={[styles.menuItemText, { color: theme.text }]}>
+                            Food stops
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            setShowQuickMenu(false);
+                            onOpenFinder('DELIVERY_FINDER');
+                          }}
+                          style={styles.menuItem}
+                        >
+                          <Icon name="package-variant-closed" size={22} color={theme.link} />
+                          <Text style={[styles.menuItemText, { color: theme.text }]}>
+                            Delivery Docks
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            setShowQuickMenu(false);
+                            onOpenFinder?.('FLEET_SETTINGS');
+                          }}
+                          style={styles.menuItem}
+                        >
+                          <Icon name="truck-cargo-container" size={22} color={theme.link} />
+                          <Text style={[styles.menuItemText, { color: theme.link }]}>
+                            {canFleet
+                              ? `Fleet Settings${
+                                  fleetSettings.fleetEnabled
+                                    ? ` (${fleetSettings.companyName || fleetSettings.unitNumber || 'ON'})`
+                                    : ''
+                                }`
+                              : 'Speed, Governor & Policies'}
+                          </Text>
+                        </Pressable>
+                      </>
+                    )}
+                    <Pressable
+                      onPress={() => {
+                        setShowQuickMenu(false);
+                        onOpenFinder('SERVICES_FINDER');
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Icon name="tools" size={22} color={theme.link} />
+                      <Text style={[styles.menuItemText, { color: theme.text }]}>Services</Text>
+                    </Pressable>
+                    {canIfta && (
+                      <Pressable
+                        onPress={() => {
+                          setShowQuickMenu(false);
+                          onOpenFinder('TRIP_LOG');
+                        }}
+                        style={styles.menuItem}
+                      >
+                        <Icon name="book-open-outline" size={22} color={theme.link} />
+                        <Text style={[styles.menuItemText, { color: theme.text }]}>
+                          Mileage &amp; IFTA{' '}
+                          {liveMileageTracker.active
+                            ? ' · ' +
+                              formatDistanceLabel(liveMileageTracker.accumulatedMiles, unitMode)
+                            : ''}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </>
+                )}
+
+                <Text
+                  style={[
+                    styles.panelHeader,
+                    {
+                      color: theme.textMuted,
+                      marginTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.border,
+                      paddingTop: 10,
+                    },
+                  ]}
+                >
+                  PREFERENCES
+                </Text>
+
+                <Pressable
+                  onPress={() => cycleThemePreference()}
+                  onLongPress={() => toggleTheme()}
+                  style={styles.menuItem}
+                >
+                  <Icon name="theme-light-dark" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>
+                    {themePreference === 'auto'
+                      ? `Theme: Auto (${themeMode === 'day' ? 'Day' : 'Night'})`
+                      : themeMode === 'night'
+                        ? 'Theme: Night'
+                        : 'Theme: Day'}
+                  </Text>
+                </Pressable>
+
+                <Pressable onPress={() => toggleVoiceAlerts()} style={styles.menuItem}>
+                  <Icon name="volume-high" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>
+                    {voiceAlertsEnabled ? 'Voice Alerts: ON' : 'Voice Alerts: OFF'}
+                  </Text>
+                </Pressable>
+
+                <Pressable onPress={() => toggleUnitMode()} style={styles.menuItem}>
+                  <Icon name="ruler" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>
+                    {unitMode === 'METRIC' ? 'Units: Metric (KM/H · km)' : 'Units: US (MPH · mi)'}
+                  </Text>
+                </Pressable>
+
+                {destination && canMultiStop && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      setOpenPlanMode(true);
+                      setShowDestinationModal(true);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Icon name="map-outline" size={22} color={theme.link} />
+                    <Text style={[styles.menuItemText, { color: theme.positive }]}>
+                      Plan Route &amp; Diesel Stops
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={() => {
+                    setShowQuickMenu(false);
+                    setShowHosSettings(true);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <Icon name="clock-outline" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.text }]}>
+                    HOS Settings ({hosHours}h {hosMins}m)
+                  </Text>
+                </Pressable>
+
+                {canOffline && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      setShowOfflineZones(true);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Icon name="map-marker-radius-outline" size={22} color={theme.link} />
+                    <Text style={[styles.menuItemText, { color: theme.text }]}>
+                      Offline Zones ({offlineZones.length})
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Text
+                  style={[
+                    styles.panelHeader,
+                    {
+                      color: theme.textMuted,
+                      marginTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.border,
+                      paddingTop: 10,
+                    },
+                  ]}
+                >
+                  SUPPORT
+                </Text>
+
+                {authSession?.mode === 'ADMIN' && (
+                  <Pressable
+                    onPress={() => {
+                      setShowQuickMenu(false);
+                      setShowCloudSettings(true);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Icon name="cloud-outline" size={22} color={theme.link} />
+                    <Text style={[styles.menuItemText, { color: theme.link }]}>
+                      API Keys &amp; Cloud Sync
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={() => {
+                    setShowQuickMenu(false);
+                    setShowFeedbackModal(true);
+                  }}
+                  style={styles.menuItem}
+                >
+                  <Icon name="message-text-outline" size={22} color={theme.link} />
+                  <Text style={[styles.menuItemText, { color: theme.link }]}>
+                    App Feedback &amp; Bugs
+                  </Text>
+                </Pressable>
+
+                <View style={[styles.stopsSection, { borderTopColor: theme.border }]}>
+                  <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
+                    SYNC: {isFirebaseConfigured() ? 'CLOUD READY' : 'LOCAL ONLY'}
+                    {pendingSyncCount > 0 ? ` (${pendingSyncCount} QUEUED)` : ''}
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      marginTop: 12,
+                      paddingTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.border,
+                    }}
+                  >
+                    <Icon name="truck" color={theme.link} size={32} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: theme.text, fontSize: 13, fontWeight: '900' }}>
+                        Community Trucker
+                      </Text>
+                      <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700' }}>
+                        KB Software Productions
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ color: theme.textMuted, padding: 10, fontSize: 12 }}>
+                    OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors
+                  </Text>
+                  {destination && (
+                    <Pressable
+                      onPress={() => {
+                        setDestination(null);
+                        setShowQuickMenu(false);
+                      }}
+                      style={styles.menuItem}
+                    >
+                      <Text style={[styles.menuItemText, { color: theme.negative }]}>
+                        ✕ End Active Route
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {routeStops.length > 0 && (
+                  <View style={[styles.stopsSection, { borderTopColor: theme.border }]}>
+                    <Text style={[styles.panelHeader, { color: theme.textMuted }]}>
+                      ROUTE STOPS (TAP TO REMOVE)
+                    </Text>
+                    {routeStops.map((stop) => (
+                      <Pressable
+                        key={stop.id}
+                        onPress={() => removeRouteStop(stop.id)}
+                        style={styles.menuItem}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.menuItemText, { color: theme.text, flex: 1 }]}
+                        >
+                          {stop.label}
+                        </Text>
+                        <Text style={{ color: theme.negative, fontWeight: '900' }}>✕</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </ScrollView>
+            </View>
+          )}
         </View>
       )}
 
       {/* Unified Pin Detail Bottom Sheet */}
       <MapDetailSheet
-        selected={selectedItem?.kind === 'FUEL'
-          ? { kind: 'FUEL', item: fuelStations.find(f => f.id === selectedItem.item.id) ?? selectedItem.item }
-          : selectedItem}
+        selected={
+          selectedItem?.kind === 'FUEL'
+            ? {
+                kind: 'FUEL',
+                item: fuelStations.find((f) => f.id === selectedItem.item.id) ?? selectedItem.item,
+              }
+            : selectedItem
+        }
         theme={theme}
         onClose={() => setSelectedItem(null)}
       />
@@ -2544,15 +2058,8 @@ export default function MapScreen({
         visible={showHazardModal}
         theme={theme}
         onSelectHazard={(type) => {
-          const hazard = addHazard(
-            type,
-            centerCoord.latitude,
-            centerCoord.longitude,
-          );
-          speakAlert(
-            `Reported ${type.replace(/_/g, ' ').toLowerCase()}`,
-            voiceAlertsEnabled,
-          );
+          const hazard = addHazard(type, currentLocation.latitude, currentLocation.longitude);
+          speakAlert(`Reported ${type.replace(/_/g, ' ').toLowerCase()}`, voiceAlertsEnabled);
           void persistHazard(hazard).then(() => {
             setPendingSyncCount(getPendingSyncCount());
           });
@@ -2684,10 +2191,7 @@ export default function MapScreen({
         }}
         onReportBadRoad={(input) => {
           const seg = reportBadRoad(input);
-          speakAlert(
-            `Reported bad truck road: ${seg.roadName}`,
-            voiceAlertsEnabled,
-          );
+          speakAlert(`Reported bad truck road: ${seg.roadName}`, voiceAlertsEnabled);
           void persistSafetySegment(seg).then(() => {
             setPendingSyncCount(getPendingSyncCount());
           });
@@ -2705,7 +2209,14 @@ export default function MapScreen({
         animationType="slide"
         onRequestClose={() => setShowTurnsModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(26,26,22,0.6)',
+            justifyContent: 'flex-end',
+            paddingHorizontal: edge - 12,
+          }}
+        >
           <View
             style={{
               maxHeight: '78%',
@@ -2715,13 +2226,19 @@ export default function MapScreen({
               borderTopWidth: 2,
               borderColor: theme.border,
               padding: 18,
-              paddingBottom: 56,
+              paddingBottom: insets.bottom + 12,
               gap: 12,
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View>
-                <Text style={{ color: theme.info, fontSize: 11, fontWeight: '900' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.link, fontSize: 11, fontWeight: '900' }}>
                   TURN-BY-TURN MANEUVERS
                 </Text>
                 <Text style={{ color: theme.text, fontSize: 19, fontWeight: '900' }}>
@@ -2730,12 +2247,25 @@ export default function MapScreen({
               </View>
               <Pressable
                 onPress={() => setShowTurnsModal(false)}
-                style={{ backgroundColor: theme.surfaceElevated, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 }}
+                style={{
+                  backgroundColor: theme.surfaceElevated,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                }}
               >
                 <Text style={{ color: theme.text, fontWeight: '800' }}>Close</Text>
               </Pressable>
             </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+            >
+              {!routeResult?.steps?.length && (
+                <Text style={{ color: theme.textMuted }}>
+                  {routeResult ? 'No turn details available for this route.' : 'Calculating route…'}
+                </Text>
+              )}
               {(routeResult?.steps ?? []).map((st, idx) => (
                 <View
                   key={`${idx}-${st.instruction}`}
@@ -2756,8 +2286,8 @@ export default function MapScreen({
                   <Text style={{ flex: 1, color: theme.text, fontSize: 14, fontWeight: '700' }}>
                     {st.instruction}
                   </Text>
-                  <Text style={{ color: theme.info, fontSize: 13, fontWeight: '900' }}>
-                    {st.distanceMiles.toFixed(1)} mi
+                  <Text style={{ color: theme.link, fontSize: 13, fontWeight: '900' }}>
+                    {formatDistanceLabel(st.distanceMiles, unitMode)}
                   </Text>
                 </View>
               ))}
@@ -2773,410 +2303,57 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  map: {
-    flex: 1,
-  },
-  topOverlay: {
+  dock: {
     position: 'absolute',
-    top: MAP_HUD_TOP_OFFSET,
     left: 0,
     right: 0,
-    gap: 10,
+    bottom: 0,
+    backgroundColor: p.charcoal,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderColor: p.ivory,
   },
-  navCard: {
-    marginHorizontal: 12,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
+  lanes: {
+    flexDirection: 'row',
+    backgroundColor: p.charcoal,
+    padding: 8,
+    gap: 12,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  clearanceBanner: { borderRadius: 12, padding: 10 },
+  clearanceText: { fontSize: 14, fontWeight: '800', color: p.ivory },
+  dropdownPanel: {
+    width: '100%',
+    maxWidth: 390,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 8,
+    shadowColor: p.charcoal,
+    shadowOpacity: 0.26,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 10,
   },
-  navMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 12,
-  },
-  laneStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-  },
-  laneArrows: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  laneArrow: {
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  thenText: {
+  layersPanel: { alignSelf: 'flex-end' },
+  quickPanel: { alignSelf: 'flex-start' },
+  panelHeader: {
     fontSize: 12,
-    fontWeight: '700',
-  },
-  turnIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  turnArrow: {
-    color: '#FFFFFF',
-    fontSize: 26,
     fontWeight: '900',
-    lineHeight: 28,
-  },
-  navTextBlock: {
-    flex: 1,
-    gap: 1,
-  },
-  navDistance: {
-    fontSize: 21,
-    fontWeight: '900',
-    lineHeight: 24,
-  },
-  navInstruction: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  menuBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hamburger: {
-    gap: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hamburgerBar: {
-    width: 18,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: '#FFFFFF',
-  },
-  subBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  subLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 6,
-  },
-  subRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  glassPill: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 21,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
-  },
-  dropdownTriggerText: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  clearanceBanner: {
-    marginHorizontal: 12,
-    borderRadius: 12,
+    letterSpacing: 1.1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-  },
-  clearanceText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  dropdownPanel: {
-    width: 245,
-    borderRadius: 16,
-    borderWidth: 2,
-    padding: 8,
-    gap: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 14,
-  },
-  layersPanel: {
-    alignSelf: 'flex-start',
-    marginLeft: 12,
-  },
-  quickPanel: {
-    alignSelf: 'flex-start',
-    marginLeft: 12,
-  },
-  panelHeader: {
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.9,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    gap: 10,
-  },
-  menuItemText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  stopsSection: {
-    borderTopWidth: 1,
-    marginTop: 4,
-    paddingTop: 6,
-  },
-  mapControls: {
-    position: 'absolute',
-    right: 14,
-    bottom: 112,
-    gap: 8,
-  },
-  controlBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
-  },
-  controlText: {
-    fontSize: 22,
-    fontWeight: '900',
-    lineHeight: 24,
-  },
-  bottomStack: {
-    position: 'absolute',
-    bottom: 20,
-    left: 12,
-    right: 12,
-    gap: 10,
-  },
-  speedRow: {
-    alignItems: 'flex-start',
-  },
-  fabRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-  },
-  etaDock: {
-    flex: 1,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
-  },
-  etaGrid: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  etaCol: {
-    alignItems: 'center',
-  },
-  etaBig: {
-    fontSize: 18,
-    fontWeight: '900',
-    lineHeight: 21,
-  },
-  etaLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  bottomActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  roundActionBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
-  },
-  roundActionIcon: {
-    fontSize: 22,
-  },
-  wazeReportFab: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 12,
-  },
-  wazeReportIcon: {
-    fontSize: 26,
-  },
-  garminTopIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#1B5E20',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  intersectionBarStrip: {
-    backgroundColor: '#1B5E20',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.22)',
+    minHeight: 49,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  intersectionLanesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  intersectionLaneCell: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-  },
-  intersectionLaneActive: {
-    backgroundColor: '#EC4899',
-    borderColor: '#FFFFFF',
-  },
-  garminRailBtn: {
-    width: 38,
-    height: 38,
+    paddingVertical: 11,
     borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
+    gap: 12,
   },
-  garminBottomWrap: {
-    position: 'absolute',
-    bottom: 28,
-  },
-  garminQuickReportRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 6,
-    marginBottom: 6,
-  },
-  garminMiniFab: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
-  },
-  garminBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  roadNameCenterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    maxWidth: 180,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 8,
-  },
-  roadNameCenterText: {
-    fontSize: 12,
-    fontWeight: '900',
-    textAlign: 'center',
-  },
-  garminRightDock: {
-    flex: 1,
-    maxWidth: 230,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    paddingHorizontal: 7,
-    paddingVertical: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
-  },
-  garminEndBtn: {
-    width: 38,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 10,
-  },
-  garminMetricVal: {
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
-  },
-  garminMetricLbl: {
-    fontSize: 9,
-    fontWeight: '800',
-  },
+  menuItemText: { flex: 1, fontSize: 16, fontWeight: '700' },
+  stopsSection: { borderTopWidth: 1, marginTop: 6, paddingTop: 8 },
 });

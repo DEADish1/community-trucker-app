@@ -28,7 +28,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanSpec[] = [
     monthlyPrice: '$0 / mo',
     annualPrice: '$0 / yr',
     tagline: 'All safety features & direct single-destination routing',
-    badgeColor: '#0D9488',
+    badgeColor: '#3E613B',
     highlights: [
       'Basic single-stop A-to-B truck routing',
       'Low bridge & clearance height alerts',
@@ -43,7 +43,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanSpec[] = [
     monthlyPrice: '$4.99 / mo',
     annualPrice: '$49.99 / yr',
     tagline: '50% off competitor GPS — Multi-stop & non-safety owner-op tools',
-    badgeColor: '#2563EB',
+    badgeColor: '#A73D09',
     highlights: [
       'Everything in Free Safety +',
       'Speed governor, ±12 MPH offset & driving policies',
@@ -59,7 +59,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanSpec[] = [
     monthlyPrice: '$39.00 / mo',
     annualPrice: '$379 / yr',
     tagline: '50% off competitor fleets · Up to 5 trucks (+$7.50/extra truck)',
-    badgeColor: '#6366F1',
+    badgeColor: '#2C2C26',
     highlights: [
       'Everything in Pro Driver + Direct Fleet + Truck # Sign-In',
       'Built-in driver roster & slip-seat unit switching',

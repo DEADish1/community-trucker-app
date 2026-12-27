@@ -24,7 +24,7 @@ import {
   useSubscriptionStore,
 } from '../store/useSubscriptionStore';
 import { AppTheme } from '../theme/theme';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 interface AdminSettingsModalProps {
   visible: boolean;
@@ -134,40 +134,19 @@ export default function AdminSettingsModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              🛡️ Admin Controls
-            </Text>
-            <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
-              {isAdmin
-                ? isTempSession
-                  ? `⏱️ Temp Admin Session · ${tempRemainingHours}h remaining`
-                  : 'Authenticated Owner Admin QA & Tier Testing Panel'
-                : 'Restricted section — Admin login required'}
-            </Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={{ color: theme.text, fontWeight: '800', fontSize: 14 }}>
-              Close
-            </Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title="Admin controls" icon="shield-account-outline" onClose={onClose}>
+        {isAdmin && isTempSession && <Text style={{color:theme.link,padding:12}}>Temporary admin session · {tempRemainingHours}h left</Text>}
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {!isAdmin ? (
             <View
               style={[
                 styles.card,
-                { backgroundColor: theme.surface, borderColor: '#F59E0B' },
+                { backgroundColor: theme.surface, borderColor: '#FFBF32' },
               ]}
             >
-              <Text style={[styles.eyebrow, { color: '#F59E0B' }]}>
-                🔒 ADMIN LOGIN REQUIRED
+              <Text style={[styles.eyebrow, { color: theme.link }]}>
+                Admin login required
               </Text>
               <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: '600' }}>
                 Enter your Admin username and password to access plan switching and testing controls.
@@ -215,16 +194,16 @@ export default function AdminSettingsModal({
               />
 
               {loginError && (
-                <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>
+                <Text style={{ color: theme.negative, fontSize: 12, fontWeight: '800' }}>
                   {loginError}
                 </Text>
               )}
 
               <Pressable
                 onPress={handleAdminSignIn}
-                style={[styles.primaryBtn, { backgroundColor: '#F59E0B' }]}
+                style={[styles.primaryBtn, { backgroundColor: '#FFBF32' }]}
               >
-                <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 15 }}>
+                <Text style={{ color: '#1A1A16', fontWeight: '900', fontSize: 15 }}>
                   Sign In to Admin Panel
                 </Text>
               </Pressable>
@@ -235,10 +214,10 @@ export default function AdminSettingsModal({
               <View
                 style={[
                   styles.card,
-                  { backgroundColor: theme.surface, borderColor: '#F59E0B' },
+                  { backgroundColor: theme.surface, borderColor: '#FFBF32' },
                 ]}
               >
-                <Text style={[styles.eyebrow, { color: '#F59E0B' }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   TESTING PLAN SWITCHER (FREE & PAID TIERS)
                 </Text>
                 <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
@@ -309,7 +288,7 @@ export default function AdminSettingsModal({
                       { flex: 1, backgroundColor: theme.bg, borderColor: theme.border },
                     ]}
                   >
-                    <Text style={{ color: theme.warning, fontWeight: '800', fontSize: 12 }}>
+                    <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
                       Reset Trial ({trialActivated ? 'Used' : 'Unused'})
                     </Text>
                   </Pressable>
@@ -323,14 +302,14 @@ export default function AdminSettingsModal({
                   { backgroundColor: theme.surface, borderColor: theme.border },
                 ]}
               >
-                <Text style={[styles.eyebrow, { color: theme.info }]}>
+                <Text style={[styles.eyebrow, { color: theme.link }]}>
                   LIVE FEATURE ACCESS MATRIX ({tier})
                 </Text>
                 <View style={styles.matrixRow}>
                   <Text style={{ color: theme.text, fontWeight: '700', fontSize: 13, flex: 1 }}>
                     Single-Stop Routing & All Safety Alerts
                   </Text>
-                  <Text style={{ color: theme.success, fontWeight: '900', fontSize: 12 }}>
+                  <Text style={{ color: theme.positive, fontWeight: '900', fontSize: 12 }}>
                     ✓ FREE
                   </Text>
                 </View>
@@ -343,12 +322,12 @@ export default function AdminSettingsModal({
                       </Text>
                       <Text
                         style={{
-                          color: unlocked ? theme.success : theme.danger,
+                          color: unlocked ? theme.positive : theme.negative,
                           fontWeight: '900',
                           fontSize: 12,
                         }}
                       >
-                        {unlocked ? '✓ UNLOCKED' : '🔒 LOCKED'}
+                        {unlocked ? '✓ UNLOCKED' : 'LOCKED'}
                       </Text>
                     </View>
                   );
@@ -378,8 +357,8 @@ export default function AdminSettingsModal({
                   <Switch
                     value={fleetSettings.fleetEnabled}
                     onValueChange={(fleetEnabled) => updateFleetSettings({ fleetEnabled })}
-                    trackColor={{ false: theme.border, true: '#6366F1' }}
-                    thumbColor="#FFFFFF"
+                    trackColor={{ false: theme.border, true: theme.primary }}
+                    thumbColor="#F8F1E3"
                   />
                 </View>
 
@@ -426,7 +405,7 @@ export default function AdminSettingsModal({
                             { flex: 1, backgroundColor: theme.bg, borderColor: theme.info },
                           ]}
                         >
-                          <Text style={{ color: theme.info, fontWeight: '800', fontSize: 12 }}>
+                          <Text style={{ color: theme.link, fontWeight: '800', fontSize: 12 }}>
                             {dur.label}
                           </Text>
                         </Pressable>
@@ -470,7 +449,7 @@ export default function AdminSettingsModal({
                               borderColor: theme.danger,
                             }}
                           >
-                            <Text style={{ color: theme.danger, fontWeight: '800', fontSize: 11 }}>
+                            <Text style={{ color: theme.negative, fontWeight: '800', fontSize: 11 }}>
                               Revoke
                             </Text>
                           </Pressable>
@@ -516,7 +495,7 @@ export default function AdminSettingsModal({
                           { paddingHorizontal: 14, backgroundColor: theme.primary, borderColor: theme.primary },
                         ]}
                       >
-                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                        <Text style={{ color: theme.primaryText, fontWeight: '900', fontSize: 13 }}>
                           Update
                         </Text>
                       </Pressable>
@@ -527,7 +506,7 @@ export default function AdminSettingsModal({
                 {statusBanner && (
                   <Text
                     style={{
-                      color: statusBanner.startsWith('Error:') ? theme.danger : theme.success,
+                      color: statusBanner.startsWith('Error:') ? theme.negative : theme.positive,
                       fontSize: 12,
                       fontWeight: '800',
                     }}
@@ -546,36 +525,24 @@ export default function AdminSettingsModal({
                     { borderColor: theme.danger, backgroundColor: theme.bg, marginTop: 6 },
                   ]}
                 >
-                  <Text style={{ color: theme.danger, fontWeight: '900', fontSize: 14 }}>
-                    🔒 Sign Out of Admin
+                  <Text style={{ color: theme.negative, fontWeight: '900', fontSize: 14 }}>
+                    Sign out of admin
                   </Text>
                 </Pressable>
               </View>
             </>
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 },
   content: { padding: 16, gap: 14, paddingBottom: 34 },
   card: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 15,
     gap: 10,
   },
@@ -587,7 +554,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: 2,
   },
-  input: {
+  input: { minHeight: 46,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -614,7 +581,7 @@ const styles = StyleSheet.create({
   tierList: { gap: 8 },
   tierOption: {
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',

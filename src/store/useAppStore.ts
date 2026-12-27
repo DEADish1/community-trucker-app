@@ -224,8 +224,8 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      themeMode: 'night',
-      themePreference: 'night',
+      themeMode: 'day',
+      themePreference: 'day',
       activeLayers: [
         'FUEL',
         'HAZARDS',

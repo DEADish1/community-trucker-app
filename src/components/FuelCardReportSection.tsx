@@ -26,12 +26,12 @@ type CardOutcomeValue = 'WORKED' | 'DECLINED';
 const CARD_OUTCOME_OPTIONS: readonly DropdownOption<CardOutcomeValue>[] = [
   {
     value: 'WORKED',
-    label: '✅ Yes — Fleet Card Worked',
+    label: 'Yes — Fleet Card Worked',
     subtitle: 'Authorized at fuel island or cashier desk',
   },
   {
     value: 'DECLINED',
-    label: '❌ No — Card Did Not Work / Declined',
+    label: 'No — Card Did Not Work / Declined',
     subtitle: 'Not accepted or pump/system rejected card',
   },
 ];
@@ -186,12 +186,12 @@ export default function FuelCardReportSection({
           >
             <Text
               style={{
-                color: canSubmit ? '#FFFFFF' : theme.textMuted,
+                color: canSubmit ? theme.primaryText : theme.textMuted,
                 fontWeight: '900',
                 fontSize: 13,
               }}
             >
-              💳 Log Fleet Card Result
+              Log Fleet Card Result
             </Text>
           </Pressable>
         </>
@@ -203,14 +203,14 @@ export default function FuelCardReportSection({
             { backgroundColor: theme.surface, borderColor: theme.primary },
           ]}
         >
-          <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 13 }}>
-            🔒 Unlock Fleet Card Logging (Pro Driver)
+          <Text style={{ color: theme.link, fontWeight: '900', fontSize: 13 }}>
+            Unlock fleet card logging · Pro
           </Text>
         </Pressable>
       )}
 
       {savedBanner && (
-        <Text style={{ color: theme.success, fontSize: 12, fontWeight: '800' }}>
+        <Text style={{ color: theme.positive, fontSize: 12, fontWeight: '800' }}>
           ✓ {savedBanner}
         </Text>
       )}

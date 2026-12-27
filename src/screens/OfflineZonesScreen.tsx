@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import OfflineZoneMapPicker, {
   OfflineDrawMode,
 } from '../components/OfflineZoneMapPicker';
@@ -104,24 +104,11 @@ export default function OfflineZonesScreen({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            Offline Zones
-          </Text>
-          {onClose && (
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          )}
-        </View>
+      <DriverPage theme={theme} title="Offline maps" icon="map-marker-radius-outline" onClose={onClose}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator
           persistentScrollbar
           contentContainerStyle={styles.content}
@@ -157,8 +144,8 @@ export default function OfflineZonesScreen({
             <View style={styles.chipRow}>
               {(
                 [
-                  { key: 'CIRCLE' as const, label: '⭕ Circle Zone' },
-                  { key: 'LINE' as const, label: '〰️ Draw Line / Corridor' },
+                  { key: 'CIRCLE' as const, label: 'Circle' },
+                  { key: 'LINE' as const, label: 'Route corridor' },
                 ]
               ).map((mode) => {
                 const active = drawMode === mode.key;
@@ -171,12 +158,12 @@ export default function OfflineZonesScreen({
                       {
                         backgroundColor: active
                           ? mode.key === 'LINE'
-                            ? '#15803D'
+                            ? '#3E613B'
                             : theme.primary
                           : theme.surfaceElevated,
                         borderColor: active
                           ? mode.key === 'LINE'
-                            ? '#22C55E'
+                            ? '#3E613B'
                             : theme.primary
                           : theme.border,
                       },
@@ -184,11 +171,8 @@ export default function OfflineZonesScreen({
                   >
                     <Text
                       style={{
-                        color: active ? '#FFFFFF' : theme.text,
-                        fontWeight: '800',
-                        fontSize: 12,
-                      }}
-                    >
+                        color: active ? (mode.key==='LINE' ? '#F8F1E3' : theme.primaryText) : theme.text, fontWeight:'800',fontSize:14,
+                      }}>
                       {mode.label}
                     </Text>
                   </Pressable>
@@ -220,10 +204,10 @@ export default function OfflineZonesScreen({
                 </Text>
                 <View style={styles.chipRow}>
                   {[
-                    { key: 'GPS' as const, label: '📍 My GPS' },
-                    { key: 'MAP' as const, label: '🗺️ Map Center' },
+                    { key: 'GPS' as const, label: 'My GPS' },
+                    { key: 'MAP' as const, label: 'Map Center' },
                     ...(destination
-                      ? [{ key: 'DEST' as const, label: `🎯 ${destination.label}` }]
+                      ? [{ key: 'DEST' as const, label: `${destination.label}` }]
                       : []),
                   ].map((opt) => {
                     const active = centerMode === opt.key;
@@ -244,7 +228,7 @@ export default function OfflineZonesScreen({
                         <Text
                           numberOfLines={1}
                           style={{
-                            color: active ? '#FFFFFF' : theme.text,
+                            color: active ? theme.primaryText : theme.text,
                             fontWeight: '800',
                             fontSize: 12,
                           }}
@@ -280,7 +264,7 @@ export default function OfflineZonesScreen({
                   >
                     <Text
                       style={{
-                        color: active ? '#FFFFFF' : theme.text,
+                        color: active ? theme.primaryText : theme.text,
                         fontWeight: '800',
                         fontSize: 13,
                       }}
@@ -307,7 +291,7 @@ export default function OfflineZonesScreen({
             >
               {downloading ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color="#F8F1E3" size="small" />
                   {tilePct !== null && (
                     <Text style={styles.downloadBtnText}>
                       Caching Map Tiles ({tilePct}%)
@@ -319,8 +303,8 @@ export default function OfflineZonesScreen({
                   {drawMode === 'LINE' && linePoints.length < 2
                     ? 'Tap 2+ points on map to draw line'
                     : isNativeMapLibreAvailable()
-                      ? `⬇️ Download Tiles + Data (${effectiveRadiusMiles} mi)`
-                      : `⬇️ Download Zone (${effectiveRadiusMiles} mi)`}
+                      ? `Download Tiles + Data (${effectiveRadiusMiles} mi)`
+                      : `Download Zone (${effectiveRadiusMiles} mi)`}
                 </Text>
               )}
             </Pressable>
@@ -346,9 +330,9 @@ export default function OfflineZonesScreen({
               >
                 <View style={styles.zoneHeader}>
                   <Text style={[styles.zoneName, { color: theme.text }]}>
-                    📥 {zone.name}
+                    {zone.name}
                   </Text>
-                  <Text style={[styles.zoneSize, { color: theme.info }]}>
+                  <Text style={[styles.zoneSize, { color: theme.link }]}>
                     {zone.sizeMbEstimate} MB
                   </Text>
                 </View>
@@ -366,7 +350,7 @@ export default function OfflineZonesScreen({
                     }}
                     style={[styles.smallBtn, { borderColor: theme.primary }]}
                   >
-                    <Text style={[styles.smallBtnText, { color: theme.primary }]}>
+                    <Text style={[styles.smallBtnText, { color: theme.link }]}>
                       Route Here
                     </Text>
                   </Pressable>
@@ -377,7 +361,7 @@ export default function OfflineZonesScreen({
                     }}
                     style={[styles.smallBtn, { borderColor: theme.danger }]}
                   >
-                    <Text style={[styles.smallBtnText, { color: theme.danger }]}>
+                    <Text style={[styles.smallBtnText, { color: theme.negative }]}>
                       Delete
                     </Text>
                   </Pressable>
@@ -386,28 +370,16 @@ export default function OfflineZonesScreen({
             ))
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
   content: { padding: 16, gap: 14 },
   card: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 14,
     gap: 10,
   },
@@ -422,8 +394,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textTransform: 'uppercase',
   },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -435,11 +407,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
+  chip: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
     maxWidth: '48%',
   },
   downloadBtn: {
@@ -450,7 +422,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   downloadBtnText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 15,
     fontWeight: '900',
   },
@@ -469,11 +441,11 @@ const styles = StyleSheet.create({
   zoneSize: { fontSize: 13, fontWeight: '900' },
   zoneMeta: { fontSize: 12, fontWeight: '600' },
   zoneActions: { flexDirection: 'row', gap: 10, marginTop: 2 },
-  smallBtn: {
+  smallBtn: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   smallBtnText: { fontSize: 13, fontWeight: '800' },
 });

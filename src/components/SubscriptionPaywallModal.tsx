@@ -17,7 +17,7 @@ import {
 } from '../store/useSubscriptionStore';
 import { AppTheme } from '../theme/theme';
 import AccountAuthModal from './AccountAuthModal';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 interface SubscriptionPaywallModalProps {
   visible: boolean;
@@ -63,38 +63,20 @@ export default function SubscriptionPaywallModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              Plans & Upgrades
-            </Text>
-            <Text style={{ color: theme.success, fontSize: 12, fontWeight: '800' }}>
-              Safety & single-stop routing are always free
-            </Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={{ color: theme.text, fontWeight: '800', fontSize: 14 }}>
-              Close
-            </Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title="Plans & upgrades" icon="layers-triple-outline" onClose={onClose}>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {lockedFeature && (
             <View
               style={[
                 styles.lockBanner,
-                { backgroundColor: '#1E293B', borderColor: theme.primary },
+                { backgroundColor: '#2C2C26', borderColor: theme.primary },
               ]}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>
-                🔒 {getFeatureTitle(lockedFeature)}
+              <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 14 }}>
+                {getFeatureTitle(lockedFeature)}
               </Text>
-              <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: '#CBC3B3', fontSize: 12, fontWeight: '600' }}>
                 Basic single-stop routing and all safety tools remain free. Unlock{' '}
                 {recommendedTier === 'FLEET_PRO' ? 'Fleet Pro' : 'Pro Driver or Fleet Pro'}{' '}
                 to use this feature.
@@ -106,12 +88,12 @@ export default function SubscriptionPaywallModal({
                   paddingVertical: 8,
                   paddingHorizontal: 12,
                   borderRadius: 9,
-                  backgroundColor: '#4F46E5',
+                  backgroundColor: '#A73D09',
                   alignSelf: 'flex-start',
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>
-                  🚛 Fleet Driver? Sign In with Fleet + Truck #
+                <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>
+                  Fleet Driver? Sign In with Fleet + Truck #
                 </Text>
               </Pressable>
             </View>
@@ -139,7 +121,7 @@ export default function SubscriptionPaywallModal({
                 >
                   <Text
                     style={{
-                      color: active ? '#FFFFFF' : theme.textMuted,
+                      color: active ? theme.primaryText : theme.textMuted,
                       fontWeight: '900',
                       fontSize: 13,
                     }}
@@ -192,7 +174,7 @@ export default function SubscriptionPaywallModal({
                             { backgroundColor: plan.badgeColor },
                           ]}
                         >
-                          <Text style={styles.badgeText}>NEEDED</Text>
+                          <Text style={styles.badgeText}>REQUIRED</Text>
                         </View>
                       )}
                       {isCurrent && (
@@ -207,7 +189,7 @@ export default function SubscriptionPaywallModal({
                       {plan.tagline}
                     </Text>
                   </View>
-                  <Text style={[styles.price, { color: plan.badgeColor }]}>
+                  <Text style={[styles.price, { color: plan.id==='FREE'? theme.positive : theme.link }]}>
                     {priceText}
                   </Text>
                 </View>
@@ -233,7 +215,7 @@ export default function SubscriptionPaywallModal({
                         ? theme.surfaceElevated
                         : plan.id === 'FREE'
                           ? theme.surfaceElevated
-                          : plan.badgeColor,
+                          : theme.primary,
                       borderColor: isCurrent ? theme.success : theme.border,
                     },
                   ]}
@@ -241,7 +223,7 @@ export default function SubscriptionPaywallModal({
                   <Text
                     style={{
                       color:
-                        isCurrent || plan.id === 'FREE' ? theme.text : '#FFFFFF',
+                        isCurrent || plan.id === 'FREE' ? theme.text : theme.primaryText,
                       fontWeight: '900',
                       fontSize: 14,
                     }}
@@ -253,7 +235,7 @@ export default function SubscriptionPaywallModal({
             );
           })}
         </ScrollView>
-      </View>
+      </DriverPage>
       <AccountAuthModal
         visible={showFleetLogin}
         initialTab="FLEET_TRUCK"
@@ -272,22 +254,10 @@ export default function SubscriptionPaywallModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 },
   content: { padding: 16, gap: 14, paddingBottom: 32 },
   lockBanner: {
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 14,
     gap: 4,
   },
@@ -307,7 +277,7 @@ const styles = StyleSheet.create({
   },
   planCard: {
     borderRadius: 16,
-    borderWidth: 2,
+    borderWidth: 1,
     padding: 15,
     gap: 10,
   },
@@ -330,7 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900' },
+  badgeText: { color: '#F8F1E3', fontSize: 10, fontWeight: '900' },
   selectBtn: {
     minHeight: 44,
     borderRadius: 11,

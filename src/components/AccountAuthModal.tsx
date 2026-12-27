@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useAuthStore } from '../store/useAuthStore';
 import { AppTheme } from '../theme/theme';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 type AuthTab = 'USER' | 'FLEET_TRUCK';
 
@@ -125,27 +125,9 @@ export default function AccountAuthModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              Account & Fleet Sign-In
-            </Text>
-            <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
-              Sign in as an individual driver or directly by Fleet + Truck #
-            </Text>
-          </View>
-          <Pressable
-            onPress={onClose}
-            style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-          >
-            <Text style={{ color: theme.text, fontWeight: '800', fontSize: 14 }}>
-              Close
-            </Text>
-          </Pressable>
-        </View>
+      <DriverPage theme={theme} title="Driver account" icon="account-circle-outline" onClose={onClose}>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {session ? (
             <View
               style={[
@@ -153,7 +135,7 @@ export default function AccountAuthModal({
                 {
                   backgroundColor: theme.surface,
                   borderColor:
-                    session.mode === 'FLEET_TRUCK' ? '#6366F1' : theme.success,
+                    session.mode === 'FLEET_TRUCK' ? '#A73D09' : theme.success,
                 },
               ]}
             >
@@ -161,9 +143,9 @@ export default function AccountAuthModal({
                 style={{
                   color:
                     session.mode === 'ADMIN'
-                      ? '#F59E0B'
+                      ? '#FFBF32'
                       : session.mode === 'FLEET_TRUCK'
-                        ? '#818CF8'
+                        ? '#FE6C16'
                         : theme.success,
                   fontWeight: '900',
                   fontSize: 12,
@@ -171,10 +153,10 @@ export default function AccountAuthModal({
                 }}
               >
                 {session.mode === 'ADMIN'
-                  ? '👑 SIGNED IN · ADMIN / QA TESTING ACCOUNT'
+                  ? 'SIGNED IN · ADMIN / QA TESTING ACCOUNT'
                   : session.mode === 'FLEET_TRUCK'
-                    ? '🚛 SIGNED IN · FLEET TRUCK SESSION (NO USER ACCOUNT)'
-                    : '👤 SIGNED IN · PERSONAL USER ACCOUNT'}
+                    ? 'SIGNED IN · FLEET TRUCK SESSION (NO USER ACCOUNT)'
+                    : 'SIGNED IN · PERSONAL USER ACCOUNT'}
               </Text>
 
               {session.mode === 'ADMIN' ? (
@@ -183,7 +165,7 @@ export default function AccountAuthModal({
                     {session.displayName}
                   </Text>
                   <Text style={{ color: theme.textMuted, fontSize: 13, fontWeight: '600' }}>
-                    Manage testing tiers and Admin settings from Settings → 🛡️ Admin Controls.
+                    Manage testing tiers and Admin settings from Settings → Admin Controls.
                   </Text>
                 </>
               ) : session.mode === 'FLEET_TRUCK' ? (
@@ -217,9 +199,9 @@ export default function AccountAuthModal({
                     />
                     <Pressable
                       onPress={handleSwitchTruck}
-                      style={[styles.inlineBtn, { backgroundColor: '#6366F1' }]}
+                      style={[styles.inlineBtn, { backgroundColor: '#A73D09' }]}
                     >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                      <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
                         Switch Truck
                       </Text>
                     </Pressable>
@@ -237,7 +219,7 @@ export default function AccountAuthModal({
               )}
 
               {errorText && (
-                <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>
+                <Text style={{ color: theme.negative, fontSize: 12, fontWeight: '800' }}>
                   {errorText}
                 </Text>
               )}
@@ -252,7 +234,7 @@ export default function AccountAuthModal({
                   { borderColor: theme.danger, backgroundColor: theme.bg },
                 ]}
               >
-                <Text style={{ color: theme.danger, fontWeight: '900', fontSize: 14 }}>
+                <Text style={{ color: theme.negative, fontWeight: '900', fontSize: 14 }}>
                   Sign Out
                 </Text>
               </Pressable>
@@ -278,12 +260,12 @@ export default function AccountAuthModal({
                 >
                   <Text
                     style={{
-                      color: tab === 'USER' ? '#FFFFFF' : theme.textMuted,
+                      color: tab === 'USER' ? theme.primaryText : theme.textMuted,
                       fontWeight: '900',
                       fontSize: 13,
                     }}
                   >
-                    👤 User Account
+                    User Account
                   </Text>
                 </Pressable>
                 <Pressable
@@ -294,18 +276,18 @@ export default function AccountAuthModal({
                   style={[
                     styles.tabBtn,
                     {
-                      backgroundColor: tab === 'FLEET_TRUCK' ? '#6366F1' : 'transparent',
+                      backgroundColor: tab === 'FLEET_TRUCK' ? '#A73D09' : 'transparent',
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: tab === 'FLEET_TRUCK' ? '#FFFFFF' : theme.textMuted,
+                      color: tab === 'FLEET_TRUCK' ? '#F8F1E3' : theme.textMuted,
                       fontWeight: '900',
                       fontSize: 13,
                     }}
                   >
-                    🚛 Fleet + Truck #
+                    Fleet + Truck #
                   </Text>
                 </Pressable>
               </View>
@@ -335,7 +317,7 @@ export default function AccountAuthModal({
                     >
                       <Text
                         style={{
-                          color: !creatingUser ? '#FFFFFF' : theme.textMuted,
+                          color: !creatingUser ? theme.primaryText : theme.textMuted,
                           fontWeight: '900',
                           fontSize: 13,
                         }}
@@ -355,7 +337,7 @@ export default function AccountAuthModal({
                     >
                       <Text
                         style={{
-                          color: creatingUser ? '#FFFFFF' : theme.textMuted,
+                          color: creatingUser ? '#F8F1E3' : theme.textMuted,
                           fontWeight: '900',
                           fontSize: 13,
                         }}
@@ -366,7 +348,7 @@ export default function AccountAuthModal({
                   </View>
 
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    {creatingUser ? 'Create Driver User Account' : 'Driver User Sign-In'}
+                    {creatingUser ? 'Create Driver User Account' : 'Driver sign-in'}
                   </Text>
                   <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
                     For individual drivers and owner-operators. Single-stop routing and safety features work free; upgrade anytime.
@@ -455,7 +437,7 @@ export default function AccountAuthModal({
                   )}
 
                   {errorText && (
-                    <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>
+                    <Text style={{ color: theme.negative, fontSize: 12, fontWeight: '800' }}>
                       {errorText}
                     </Text>
                   )}
@@ -464,7 +446,7 @@ export default function AccountAuthModal({
                     onPress={handleUserSubmit}
                     style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
                   >
-                    <Text style={styles.primaryBtnText}>
+                    <Text style={[styles.primaryBtnText,{color:theme.primaryText}]}>
                       {creatingUser ? 'Create Account & Sign In' : 'Sign In as Driver'}
                     </Text>
                   </Pressable>
@@ -476,7 +458,7 @@ export default function AccountAuthModal({
                     }}
                     style={styles.switchLink}
                   >
-                    <Text style={{ color: theme.info, fontWeight: '800', fontSize: 13 }}>
+                    <Text style={{ color: theme.link, fontWeight: '800', fontSize: 13 }}>
                       {creatingUser
                         ? 'Already have a driver account? Sign In'
                         : 'New driver? Create a User Account'}
@@ -487,14 +469,14 @@ export default function AccountAuthModal({
                 <View
                   style={[
                     styles.card,
-                    { backgroundColor: theme.surface, borderColor: '#6366F1' },
+                    { backgroundColor: theme.surface, borderColor: '#A73D09' },
                   ]}
                 >
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    Fleet / Testing Sign-In (User ID + Truck #)
+                    Test fleet sign-in
                   </Text>
-                  <Text style={{ color: '#A5B4FC', fontSize: 12, fontWeight: '700' }}>
-                    Testing Mode: enter your User ID and Truck # to join the test fleet (leave Fleet Code &amp; PIN blank). Company-specific codes will replace this after testing.
+                  <Text style={{ color: theme.textMuted, fontSize: 14, fontWeight: '700' }}>
+                    Enter your user ID and truck number. Leave the fleet code and PIN blank to join the test fleet.
                   </Text>
 
                   <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
@@ -534,7 +516,7 @@ export default function AccountAuthModal({
                   <TextInput
                     value={fleetCodeInput}
                     onChangeText={setFleetCodeInput}
-                    placeholder="Leave blank for TEST-FLEET (or enter company code)"
+                    placeholder="Leave blank for the test fleet"
                     placeholderTextColor={theme.textMuted}
                     autoCapitalize="characters"
                     style={[
@@ -573,17 +555,17 @@ export default function AccountAuthModal({
                   />
 
                   {errorText && (
-                    <Text style={{ color: theme.danger, fontSize: 12, fontWeight: '800' }}>
+                    <Text style={{ color: theme.negative, fontSize: 12, fontWeight: '800' }}>
                       {errorText}
                     </Text>
                   )}
 
                   <Pressable
                     onPress={handleFleetSubmit}
-                    style={[styles.primaryBtn, { backgroundColor: '#6366F1' }]}
+                    style={[styles.primaryBtn, { backgroundColor: '#A73D09' }]}
                   >
                     <Text style={styles.primaryBtnText}>
-                      🚛 Sign In with Fleet + Truck #
+                      Sign In with Fleet + Truck #
                     </Text>
                   </Pressable>
                 </View>
@@ -591,24 +573,12 @@ export default function AccountAuthModal({
             </>
           )}
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 },
   content: { padding: 16, gap: 14, paddingBottom: 32 },
   tabBar: {
     flexDirection: 'row',
@@ -619,14 +589,14 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: 16,
     gap: 10,
   },
@@ -639,7 +609,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: 2,
   },
-  input: {
+  input: { minHeight: 46,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -662,12 +632,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 6,
   },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  primaryBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '900' },
   switchLink: { alignItems: 'center', paddingVertical: 6 },
   signOutBtn: {
     minHeight: 42,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,

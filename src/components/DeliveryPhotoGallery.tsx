@@ -34,8 +34,8 @@ export default function DeliveryPhotoGallery({
             { backgroundColor: theme.surfaceElevated, borderColor: theme.primary },
           ]}
         >
-          <Text style={[styles.addPlus, { color: theme.primary }]}>+</Text>
-          <Text style={[styles.addLabel, { color: theme.primary }]}>
+          <Text style={[styles.addPlus, { color: theme.link }]}>+</Text>
+          <Text style={[styles.addLabel, { color: theme.link }]}>
             Add Gate Photo
           </Text>
         </Pressable>
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     width: 112,
     height: 92,
     borderRadius: 12,
-    borderWidth: 2,
+    borderWidth: 1,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 92,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   image: {

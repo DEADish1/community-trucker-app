@@ -16,7 +16,7 @@ import {
 } from '../store/useAppStore';
 import { AppTheme } from '../theme/theme';
 import { DutyStatus } from '../types/models';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import DriverPage from './DriverPage';
 
 interface HosSettingsModalProps {
   visible: boolean;
@@ -227,10 +227,10 @@ const RULE_PRESETS: {
 ];
 
 const DUTY_OPTIONS: { key: DutyStatus; label: string }[] = [
-  { key: 'DRIVING', label: '⏱️ Driving' },
-  { key: 'ON_DUTY', label: '📋 On Duty' },
-  { key: 'SLEEPER', label: '🛏️ Sleeper' },
-  { key: 'OFF_DUTY', label: '☕ Off Duty' },
+  { key: 'DRIVING', label: 'Driving' },
+  { key: 'ON_DUTY', label: 'On Duty' },
+  { key: 'SLEEPER', label: 'Sleeper' },
+  { key: 'OFF_DUTY', label: 'Off Duty' },
 ];
 
 const LOW_DRIVE_OPTIONS = [30, 45, 60, 90, 120];
@@ -320,33 +320,16 @@ export default function HosSettingsModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>HOS Settings & Clocks</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Pressable
-              onPress={onClose}
-              style={[styles.headerBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.headerBtnText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleSave}
-              style={[styles.headerBtn, { backgroundColor: theme.primary }]}
-            >
-              <Text style={[styles.headerBtnText, { color: theme.primaryText }]}>Save</Text>
-            </Pressable>
-          </View>
-        </View>
+      <DriverPage theme={theme} title="Hours of service" icon="clock-outline" onClose={onClose} action={{label:"Save",press:handleSave}}>
 
         <ScrollView
           style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
         >
           {notice && (
-            <View style={[styles.card, { backgroundColor: '#052E16', borderColor: '#22C55E' }]}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+            <View style={[styles.card, { backgroundColor: '#2C2C26', borderColor: '#3E613B' }]}>
+              <Text style={{ color: '#F8F1E3', fontWeight: '800', fontSize: 13 }}>
                 ✓ {notice}
               </Text>
             </View>
@@ -370,7 +353,7 @@ export default function HosSettingsModal({
                       },
                     ]}
                   >
-                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 12 }}>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontWeight: '800', fontSize: 12 }}>
                       {opt.label}
                     </Text>
                   </Pressable>
@@ -406,7 +389,7 @@ export default function HosSettingsModal({
                       },
                     ]}
                   >
-                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 11 }}>
+                    <Text style={{ color: active ? theme.primaryText : theme.text, fontWeight: '800', fontSize: 11 }}>
                       {f.label}
                     </Text>
                   </Pressable>
@@ -424,21 +407,21 @@ export default function HosSettingsModal({
                   style={[
                     styles.presetRow,
                     {
-                      backgroundColor: active ? '#1E3A8A' : theme.surfaceElevated,
-                      borderColor: active ? '#38BDF8' : theme.border,
+                      backgroundColor: active ? '#1A1A16' : theme.surfaceElevated,
+                      borderColor: active ? '#FE6C16' : theme.border,
                     },
                   ]}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ color: active ? '#FFFFFF' : theme.text, fontWeight: '800', fontSize: 13, flex: 1 }}>
+                    <Text style={{ color: active ? '#F8F1E3' : theme.text, fontWeight: '800', fontSize: 15, flex: 1 }}>
                       {active ? '✓ ' : ''}
                       {preset.label}
                     </Text>
-                    <Text style={{ color: active ? '#7DD3FC' : theme.info, fontSize: 10, fontWeight: '900' }}>
+                    <Text style={{ color: active ? '#E3D6BA' : theme.link, maxWidth:'42%', fontSize: 11, fontWeight: '900' }}>
                       {preset.code}
                     </Text>
                   </View>
-                  <Text style={{ color: active ? '#BFDBFE' : theme.textMuted, fontSize: 11, fontWeight: '600' }}>
+                  <Text style={{ color: active ? '#E3D6BA' : theme.textMuted, fontSize: 13, fontWeight: '600' }}>
                     {preset.sub}
                   </Text>
                 </Pressable>
@@ -552,7 +535,7 @@ export default function HosSettingsModal({
                       },
                     ]}
                   >
-                    <Text style={{ color: active ? '#0F172A' : theme.text, fontWeight: '900', fontSize: 12 }}>
+                    <Text style={{ color: active ? '#1A1A16' : theme.text, fontWeight: '900', fontSize: 12 }}>
                       {m}m
                     </Text>
                   </Pressable>
@@ -578,7 +561,7 @@ export default function HosSettingsModal({
                       },
                     ]}
                   >
-                    <Text style={{ color: active ? '#0F172A' : theme.text, fontWeight: '900', fontSize: 12 }}>
+                    <Text style={{ color: active ? '#1A1A16' : theme.text, fontWeight: '900', fontSize: 12 }}>
                       {m}m
                     </Text>
                   </Pressable>
@@ -594,10 +577,10 @@ export default function HosSettingsModal({
                 takeThirtyMinBreak();
                 setNotice('Logged 30-min break — break clock reset.');
               }}
-              style={[styles.actionBtn, { backgroundColor: '#065F46', borderColor: '#22C55E' }]}
+              style={[styles.actionBtn, { backgroundColor: '#2C2C26', borderColor: '#3E613B' }]}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                ☕ Log 30m Break
+              <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
+                Log 30m Break
               </Text>
             </Pressable>
             <Pressable
@@ -605,10 +588,10 @@ export default function HosSettingsModal({
                 resetHosShift();
                 setNotice('Full shift reset (10h rest).');
               }}
-              style={[styles.actionBtn, { backgroundColor: '#1E293B', borderColor: '#38BDF8' }]}
+              style={[styles.actionBtn, { backgroundColor: '#2C2C26', borderColor: '#FE6C16' }]}
             >
-              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                🔄 Full Shift Reset
+              <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 13 }}>
+                Full Shift Reset
               </Text>
             </Pressable>
           </View>
@@ -622,28 +605,15 @@ export default function HosSettingsModal({
             </Text>
           </Pressable>
         </ScrollView>
-      </View>
+      </DriverPage>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  title: { fontSize: 19, fontWeight: '900', flex: 1 },
-  headerBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  headerBtnText: { fontSize: 14, fontWeight: '800' },
   content: { padding: 16, paddingBottom: 80, gap: 12 },
   card: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 14,
     padding: 14,
     gap: 8,
@@ -659,7 +629,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   presetRow: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -667,8 +637,8 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', gap: 10 },
   col: { flex: 1, gap: 4 },
-  input: {
-    borderWidth: 1.5,
+  input: { minHeight: 46,
+    borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -676,17 +646,17 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
+  chip: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 9,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   actionBtn: {
     flex: 1,
     minHeight: 44,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

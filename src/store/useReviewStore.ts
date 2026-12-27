@@ -82,8 +82,8 @@ export function getRecommendedPlacesNear(
 
     const recLabel =
       summary.count > 0
-        ? `👍 ${summary.recommendPct}% (${summary.count} review${summary.count > 1 ? 's' : ''})`
-        : `★ ${effectiveRating.toFixed(1)} Truck Stop`;
+        ? `${summary.recommendPct}% recommended (${summary.count} review${summary.count > 1 ? 's' : ''})`
+        : effectiveRating > 0 ? `★ ${effectiveRating.toFixed(1)}` : 'No ratings yet';
 
     candidates.push({
       id: station.id,
@@ -117,7 +117,7 @@ export function getRecommendedPlacesNear(
 
     const recLabel =
       summary.count > 0
-        ? `👍 ${summary.recommendPct}% (${summary.count} review${summary.count > 1 ? 's' : ''})`
+        ? `${summary.recommendPct}% recommended (${summary.count} review${summary.count > 1 ? 's' : ''})`
         : `No user ratings yet · ${rest.truckAccess.replace(/_/g, ' ')}`;
 
     candidates.push({

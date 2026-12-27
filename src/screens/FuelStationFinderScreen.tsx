@@ -13,7 +13,7 @@ import CommunityReviewsSection from '../components/CommunityReviewsSection';
 import FuelCardReportSection, {
   summarizeFuelCardReports,
 } from '../components/FuelCardReportSection';
-import { MODAL_TOP_PADDING } from '../components/modalLayout';
+import DriverPage from '../components/DriverPage';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
 import FuelMarketPanel from '../components/FuelMarketPanel';
 import { stationPrice, priceSourceLabel, stationPriceText } from '../services/stationPriceService';
@@ -139,28 +139,13 @@ export default function FuelStationFinderScreen({
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>
-            Fuel & Parking Finder
-          </Text>
-          {onClose && (
-            <Pressable
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: theme.surfaceElevated }]}
-            >
-              <Text style={[styles.closeText, { color: theme.text }]}>Done</Text>
-            </Pressable>
-          )}
-        </View>
+      <DriverPage theme={theme} title="Fuel & parking" icon="gas-station-outline" onClose={onClose}>
 
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          <FuelMarketPanel location={lastGpsLocation} theme={theme} />
-          <Text style={[styles.name, { color: theme.text }]}>Fuel &amp; parking stops</Text>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search fuel stations, brand, showers, scale..."
+            placeholder="Search stops, brands or amenities"
             placeholderTextColor={theme.textMuted}
             style={[
               styles.searchInput,
@@ -177,19 +162,19 @@ export default function FuelStationFinderScreen({
               style={[
                 styles.filterChip,
                 {
-                  backgroundColor: sortRecommended ? theme.success : theme.surface,
-                  borderColor: sortRecommended ? theme.success : theme.border,
+                  backgroundColor: sortRecommended ? theme.chipActiveBg : theme.surface,
+                  borderColor: sortRecommended ? theme.chipActiveBg : theme.border,
                 },
               ]}
             >
               <Text
                 style={{
-                  color: sortRecommended ? '#FFFFFF' : theme.text,
+                  color: sortRecommended ? theme.chipActiveText : theme.text,
                   fontWeight: '800',
                   fontSize: 13,
                 }}
               >
-                {sortRecommended ? '👍 Trucker Recommended' : 'Lowest diesel'}
+                {sortRecommended ? 'Recommended' : 'Lowest diesel'}
               </Text>
             </Pressable>
             <Pressable
@@ -204,12 +189,12 @@ export default function FuelStationFinderScreen({
             >
               <Text
                 style={{
-                  color: onlyOpenParking ? '#FFFFFF' : theme.text,
+                  color: onlyOpenParking ? theme.primaryText : theme.text,
                   fontWeight: '800',
                   fontSize: 13,
                 }}
               >
-                {onlyOpenParking ? '✓ Open Parking' : 'Open Parking Only'}
+                {onlyOpenParking ? '✓ Open parking' : 'Open parking'}
               </Text>
             </Pressable>
             {fleetSettings.fleetEnabled && (
@@ -224,23 +209,25 @@ export default function FuelStationFinderScreen({
                 style={[
                   styles.filterChip,
                   {
-                    backgroundColor: onlyFleetNetwork && canFleetFilter ? '#4F46E5' : theme.surface,
-                    borderColor: onlyFleetNetwork && canFleetFilter ? '#6366F1' : theme.border,
+                    backgroundColor: onlyFleetNetwork && canFleetFilter ? '#A73D09' : theme.surface,
+                    borderColor: onlyFleetNetwork && canFleetFilter ? '#A73D09' : theme.border,
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: onlyFleetNetwork && canFleetFilter ? '#FFFFFF' : theme.text,
+                    color: onlyFleetNetwork && canFleetFilter ? '#F8F1E3' : theme.text,
                     fontWeight: '800',
                     fontSize: 13,
                   }}
                 >
-                  {onlyFleetNetwork && canFleetFilter ? '🏢 Fleet Network ✓' : canFleetFilter ? '🏢 Fleet Network' : '🏢 Fleet Network 🔒'}
+                  {onlyFleetNetwork && canFleetFilter ? 'Fleet Network ✓' : canFleetFilter ? 'Fleet Network' : 'Fleet Network · Pro'}
                 </Text>
               </Pressable>
             )}
           </View>
+          <FuelMarketPanel location={lastGpsLocation} theme={theme} />
+          <Text style={[styles.name,{color:theme.text}]}>Nearby stops</Text>
           {sortedStations.length === 0 && (
             <Text style={[styles.meta, { color: theme.textMuted }]}>
               {fuelStations.length ? 'No stops match these filters.' : 'No nearby stops loaded yet.'}
@@ -264,7 +251,7 @@ export default function FuelStationFinderScreen({
                     borderColor: lowCanopy
                       ? theme.danger
                       : inFleet
-                        ? '#6366F1'
+                        ? '#A73D09'
                         : theme.border,
                   },
                 ]}
@@ -275,13 +262,13 @@ export default function FuelStationFinderScreen({
                       {station.name}
                     </Text>
                     {inFleet && (
-                      <Text style={{ color: '#818CF8', fontSize: 11, fontWeight: '900', marginTop: 2 }}>
-                        🏢 IN FLEET NETWORK
+                      <Text style={{ color: theme.link, fontSize: 11, fontWeight: '900', marginTop: 2 }}>
+                        IN FLEET NETWORK
                       </Text>
                     )}
                     {lowCanopy && (
-                      <Text style={{ color: theme.danger, fontSize: 11, fontWeight: '900', marginTop: 2 }}>
-                        ⚠ LOW CANOPY ({formatInchesToFeetInches(station.canopyHeightInches!)}) FOR YOUR RIG
+                      <Text style={{ color: theme.negative, fontSize: 11, fontWeight: '900', marginTop: 2 }}>
+                        LOW CANOPY ({formatInchesToFeetInches(station.canopyHeightInches!)}) FOR YOUR RIG
                       </Text>
                     )}
                   </View>
@@ -290,7 +277,7 @@ export default function FuelStationFinderScreen({
                       GAS{' '}
                       {stationPriceText(station, 'gas')}
                     </Text>
-                    <Text style={{ color: theme.success, fontWeight: '900', fontSize: 14 }}>
+                    <Text style={{ color: theme.positive, fontWeight: '900', fontSize: 14 }}>
                       DSL{' '}
                       {stationPriceText(station, 'diesel')}
                     </Text>
@@ -309,8 +296,8 @@ export default function FuelStationFinderScreen({
                     }}
                     style={[styles.canopyChip, { borderColor: theme.primary }]}
                   >
-                    <Text style={{ color: theme.primary, fontWeight: '800', fontSize: 11 }}>
-                      💳 {station.fleetCardReports?.length || (canCommercialCards ? 'Fleet Cards' : 'Cards 🔒')}
+                    <Text style={{ color: theme.link, fontWeight: '800', fontSize: 11 }}>
+                      {station.fleetCardReports?.length ? 'Cards ('+station.fleetCardReports.length+')' : (canCommercialCards ? 'Fleet Cards' : 'Cards · Pro')}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -321,8 +308,8 @@ export default function FuelStationFinderScreen({
                     }
                     style={[styles.canopyChip, { borderColor: theme.info }]}
                   >
-                    <Text style={{ color: theme.info, fontWeight: '800', fontSize: 11 }}>
-                      💬 {getReviewSummary(station.id, reviews).count || 'Reviews'}
+                    <Text style={{ color: theme.link, fontWeight: '800', fontSize: 11 }}>
+                      {getReviewSummary(station.id, reviews).count || 'Reviews'}
                     </Text>
                   </Pressable>
                 </View>
@@ -361,22 +348,22 @@ export default function FuelStationFinderScreen({
                 <View style={styles.canopyRow}>
                   <Text
                     style={{
-                      color: station.canopyHeightInches ? theme.info : theme.textMuted,
+                      color: station.canopyHeightInches ? theme.link : theme.textMuted,
                       fontWeight: '700',
                       fontSize: 12,
                       flex: 1,
                     }}
                   >
                     {station.canopyHeightInches
-                      ? `↕ Canopy ${formatInchesToFeetInches(station.canopyHeightInches)} (✓ ${station.canopyHeightConfirmedCount ?? 1})`
-                      : '↕ Canopy: Unverified'}
+                      ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)} (✓ ${station.canopyHeightConfirmedCount ?? 1})`
+                      : 'Canopy: Unverified'}
                   </Text>
                   {station.canopyHeightInches && (
                     <Pressable
                       onPress={() => confirmFuelCanopyHeight(station.id)}
                       style={[styles.canopyChip, { borderColor: theme.success }]}
                     >
-                      <Text style={{ color: theme.success, fontWeight: '800', fontSize: 11 }}>
+                      <Text style={{ color: theme.positive, fontWeight: '800', fontSize: 11 }}>
                         ✓ Confirm
                       </Text>
                     </Pressable>
@@ -420,7 +407,7 @@ export default function FuelStationFinderScreen({
                       }}
                       style={[styles.canopyChip, { backgroundColor: theme.success, borderColor: theme.success }]}
                     >
-                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>Save</Text>
+                      <Text style={{ color: '#F8F1E3', fontWeight: '900', fontSize: 12 }}>Save</Text>
                     </Pressable>
                   </View>
                 )}
@@ -430,11 +417,11 @@ export default function FuelStationFinderScreen({
                     onPress={() => handleRouteDirect(station)}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: theme.success },
+                      { flex: 1, backgroundColor: theme.primary },
                     ]}
                   >
-                    <Text style={styles.addBtnText}>
-                      🚛 Route Here (Free)
+                    <Text style={[styles.addBtnText,{color:theme.primaryText}]}>
+                      Route here
                     </Text>
                   </Pressable>
                   <Pressable
@@ -442,11 +429,11 @@ export default function FuelStationFinderScreen({
                     disabled={added}
                     style={[
                       styles.addBtn,
-                      { flex: 1, backgroundColor: added ? theme.success : theme.primary },
+                      { flex: 1, backgroundColor: added ? theme.success : theme.info },
                     ]}
                   >
                     <Text style={styles.addBtnText}>
-                      {added ? '✓ Added Stop' : canMultiStop ? '+ Add Stop' : '+ Add Stop 🔒'}
+                      {added ? '✓ Added Stop' : canMultiStop ? '+ Add Stop' : 'Add stop · Pro'}
                     </Text>
                   </Pressable>
                 </View>
@@ -454,7 +441,7 @@ export default function FuelStationFinderScreen({
             );
           })}
         </ScrollView>
-      </View>
+      </DriverPage>
       <SubscriptionPaywallModal
         visible={paywallFeature !== null}
         lockedFeature={paywallFeature}
@@ -466,20 +453,8 @@ export default function FuelStationFinderScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  title: { fontSize: 21, fontWeight: '900' },
-  closeBtn: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
-  closeText: { fontSize: 15, fontWeight: '800' },
-  searchInput: {
-    borderWidth: 1.5,
+  searchInput: { minHeight: 44, justifyContent:'center',
+    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -487,18 +462,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  filterChip: {
+  filterChip: { minHeight: 44, justifyContent:'center',
     alignSelf: 'flex-start',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   list: { padding: 16, gap: 12 },
-  card: { borderRadius: 16, borderWidth: 1.5, padding: 14, gap: 8 },
+  card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 8 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  name: { fontSize: 17, fontWeight: '800' },
-  price: { fontSize: 20, fontWeight: '900' },
+  name: { flexShrink:1, fontSize: 18, fontWeight: '800' },
   meta: { fontSize: 13, fontWeight: '600' },
   addBtn: {
     minHeight: 46,
@@ -507,17 +481,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-  addBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  addBtnText: { color: '#F8F1E3', fontSize: 15, fontWeight: '800' },
   canopyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  canopyChip: {
+  canopyChip: { minHeight: 44, justifyContent:'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   canopyInput: {
     flex: 1,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,

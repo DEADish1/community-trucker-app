@@ -108,7 +108,7 @@ export default function DropdownSelect<T extends string = string>({
             <View style={[styles.menuHeader, { borderBottomColor: theme.border }]}>
               <Text style={[styles.menuTitle, { color: theme.text }]}>{label}</Text>
               <Pressable onPress={() => setOpen(false)} style={styles.closeBtn}>
-                <Text style={{ color: theme.info, fontWeight: '800', fontSize: 13 }}>
+                <Text style={{ color: theme.link, fontWeight: '800', fontSize: 13 }}>
                   Close
                 </Text>
               </Pressable>
@@ -152,7 +152,7 @@ export default function DropdownSelect<T extends string = string>({
                     <View style={{ flex: 1 }}>
                       <Text
                         style={{
-                          color: isSelected ? theme.primary : theme.text,
+                          color: isSelected ? theme.link : theme.text,
                           fontWeight: isSelected ? '900' : '700',
                           fontSize: 14,
                         }}
@@ -166,7 +166,7 @@ export default function DropdownSelect<T extends string = string>({
                       )}
                     </View>
                     {isSelected && (
-                      <Text style={{ color: theme.primary, fontWeight: '900', fontSize: 15 }}>
+                      <Text style={{ color: theme.link, fontWeight: '900', fontSize: 15 }}>
                         ✓
                       </Text>
                     )}
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  searchInput: {
+  searchInput: { minHeight: 44, justifyContent:'center',
     margin: 12,
     marginBottom: 4,
     height: 40,

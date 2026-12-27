@@ -1,3 +1,4 @@
+import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { fuelPinLabel } from '../services/stationPriceService';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Easing, StyleSheet, Text, View } from 'react-native';
@@ -5,10 +6,7 @@ import {
   declutterByZoom,
   getZoomDisplayTier,
 } from '../services/mapDeclutterService';
-import {
-  OPENFREEMAP_STYLE_DAY,
-  OPENFREEMAP_STYLE_NIGHT,
-} from '../services/nativeMapLibreBridge';
+import { mapStyles, OVERVIEW_ZOOM } from '../theme/mapStyle';
 import { computeFollowCameraTarget } from '../services/routingService';
 import type { LeafletMapHandle, LeafletMapProps } from './LeafletMap';
 
@@ -44,12 +42,12 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
     const ml = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
     const { Map, Camera, GeoJSONSource, Layer, Marker, LayerAnnotation, Images } = ml;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const garminChevronIcon = require('../assets/garmin-chevron.png');
+    const pointerIcon = require('../assets/truck-pointer.png');
 
     const mapRef = useRef<import('@maplibre/maplibre-react-native').MapRef>(null);
     const cameraRef = useRef<import('@maplibre/maplibre-react-native').CameraRef>(null);
-    const zoomRef = useRef<number>(14.9);
-    const [mapZoom, setMapZoom] = useState<number>(14.9);
+    const zoomRef = useRef<number>(OVERVIEW_ZOOM);
+    const [mapZoom, setMapZoom] = useState<number>(OVERVIEW_ZOOM);
     const hasCenteredGpsRef = useRef<boolean>(false);
     const mapLoadedRef = useRef<boolean>(false);
     const prevFollowModeRef = useRef<boolean>(false);
@@ -72,6 +70,22 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
       return (from + delta * alpha + 360) % 360;
     };
 
+    const [tilesReady,setTilesReady] = useState(false);
+    useEffect(() => {
+      if (!tilesReady || props.currentRoadLabel || !props.onRoadName) return;
+      const map = mapRef.current;
+      if (!map) return;
+      let cancelled = false;
+      const {longitude,latitude} = props.currentLocation;
+      // Query at the actual truck, not the center of a manually panned map.
+      map.project([longitude,latitude]).then(point =>
+        map.queryRenderedFeatures(point,{layers:['road-lookup']})
+      ).then(features=>{
+        const name = features[0]?.properties?.name;
+        if (!cancelled) props.onRoadName?.(typeof name==='string' ? name : null);
+      }).catch(()=>{if(!cancelled) props.onRoadName?.(null);});
+      return ()=>{cancelled=true;};
+    }, [tilesReady,props.currentRoadLabel,props.onRoadName,props.currentLocation.latitude,props.currentLocation.longitude]);
     const syncZoomState = (rawZoom: number) => {
       zoomRef.current = rawZoom;
       const quantized = Math.round(rawZoom * 4) / 4;
@@ -130,6 +144,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
     };
 
     useImperativeHandle(ref, () => ({
+      northUp: () => cameraRef.current?.easeTo({ center: [props.currentLocation.longitude,props.currentLocation.latitude], bearing: 0, pitch: 0, duration: 300 }),
       zoomIn: () => {
         if (props.followMode) {
           zoomBiasRef.current = Math.min(3.5, zoomBiasRef.current + 1);
@@ -174,11 +189,11 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
 
     const centerOverviewOnLocation = (duration = 450) => {
       if (!cameraRef.current || !mapLoadedRef.current) return false;
-      syncZoomState(14.9);
+      syncZoomState(OVERVIEW_ZOOM);
       cameraRef.current.easeTo({
         center: [props.currentLocation.longitude, props.currentLocation.latitude],
-        zoom: 14.9,
-        pitch: 50,
+        zoom: OVERVIEW_ZOOM,
+        pitch: 0,
         bearing: props.heading || 0,
         duration,
       });
@@ -357,10 +372,10 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             segmentId: seg.segmentId,
             color:
               seg.safetyScore >= 75
-                ? '#22C55E'
+                ? '#3E613B'
                 : seg.safetyScore >= 40
-                  ? '#F59E0B'
-                  : '#EF4444',
+                  ? '#FFBF32'
+                  : '#A83224',
           },
           geometry: {
             type: 'LineString',
@@ -498,14 +513,10 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
         <Map
           ref={mapRef}
           style={styles.map}
-          mapStyle={
-            props.themeMode === 'night'
-              ? OPENFREEMAP_STYLE_NIGHT
-              : OPENFREEMAP_STYLE_DAY
-          }
+          mapStyle={mapStyles[props.themeMode]}
           light={{
             anchor: 'viewport',
-            color: '#CBD5E1',
+            color: '#CBC3B3',
             intensity: 0.35,
             position: [1.5, 210, 45],
           }}
@@ -515,6 +526,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
           onPress={handleMapTap}
           onDidFinishLoadingMap={() => {
             mapLoadedRef.current = true;
+            setTilesReady(true);
             if (props.followMode) {
               if (centerOnCurrentLocation(350, true)) {
                 hasCenteredGpsRef.current = true;
@@ -572,20 +584,20 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                 );
               }
             }
-            props.onCenterChange(c[1], c[0]);
+            props.onCenterChange(c[1], c[0], ev.nativeEvent.bearing);
           }}
         >
           <Camera
             ref={cameraRef}
             initialViewState={{
               center: [props.currentLocation.longitude, props.currentLocation.latitude],
-              zoom: 14.9,
-              pitch: 62,
+              zoom: OVERVIEW_ZOOM,
+              pitch: 0,
               bearing: props.heading || 0,
             }}
           />
 
-          <Images images={{ 'garmin-chevron': garminChevronIcon }} />
+          <Images images={{ 'truck-pointer': pointerIcon }} />
 
           <Layer
             id="native-3d-buildings"
@@ -602,22 +614,22 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                       ['linear'],
                       ['coalesce', ['get', 'render_height'], ['get', 'height'], 10],
                       6,
-                      '#D8E0EA',
+                      '#CBC3B3',
                       20,
-                      '#E2E8F0',
+                      '#E3D6BA',
                       50,
-                      '#EDF2F7',
+                      '#E3D6BA',
                     ]
                   : [
                       'interpolate',
                       ['linear'],
                       ['coalesce', ['get', 'render_height'], ['get', 'height'], 10],
                       6,
-                      '#1E293B',
+                      '#2C2C26',
                       18,
-                      '#263449',
+                      '#2C2C26',
                       45,
-                      '#30425C',
+                      '#2C2C26',
                     ],
               'fill-extrusion-height': [
                 'coalesce',
@@ -662,28 +674,28 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               'text-offset': [0, -0.65],
             }}
             paint={{
-              'text-color': props.themeMode === 'day' ? '#1E293B' : '#CBD5E1',
-              'text-halo-color': props.themeMode === 'day' ? '#FFFFFF' : '#0F172A',
+              'text-color': props.themeMode === 'day' ? '#2C2C26' : '#CBC3B3',
+              'text-halo-color': props.themeMode === 'day' ? '#F8F1E3' : '#1A1A16',
               'text-halo-width': 1.6,
               'text-opacity': ['interpolate', ['linear'], ['zoom'], 15.35, 0.6, 16.2, 0.82],
             }}
           />
 
-          {mapZoom >= 12.2 && (
+          {mapZoom >= 13.2 && (
             <GeoJSONSource id="native-radius-src" data={radiusData}>
               <Layer
                 id="native-radius-fill"
                 type="fill"
-                paint={{ 'fill-color': '#32CCFE', 'fill-opacity': 0.015 }}
+                paint={{ 'fill-color': '#FE6C16', 'fill-opacity': 0.015 }}
               />
               <Layer
                 id="native-radius-line"
                 type="line"
                 paint={{
-                  'line-color': '#32CCFE',
+                  'line-color': '#FE6C16',
                   'line-width': 1.2,
                   'line-dasharray': [4, 6],
-                  'line-opacity': 0.2,
+                  'line-opacity': 0.14,
                 }}
               />
             </GeoJSONSource>
@@ -717,7 +729,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{
-                'line-color': '#F472B6',
+                'line-color': '#E3D6BA',
                 'line-width': 20,
                 'line-opacity': 0.25,
                 'line-blur': 6,
@@ -728,7 +740,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{
-                'line-color': '#86198F',
+                'line-color': '#1A1A16',
                 'line-width': 15,
                 'line-opacity': 0.96,
               }}
@@ -738,7 +750,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               type="line"
               layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{
-                'line-color': '#EC4899',
+                'line-color': '#FE6C16',
                 'line-width': 9,
                 'line-opacity': 1,
               }}
@@ -768,15 +780,13 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             animationEasingFunction={Easing.linear}
             lngLat={[props.currentLocation.longitude, props.currentLocation.latitude]}
           >
-            {/* MapLibre injects the source into each direct child layer. */}
-            {props.hasActiveRoute || props.followMode ? (
               <Layer
                 key="chevron"
                 id="native-truck-chevron"
                 type="symbol"
                 layout={{
-                  'icon-image': 'garmin-chevron',
-                  'icon-size': 0.38,
+                  'icon-image': 'truck-pointer',
+                  'icon-size': 0.26,
                   'icon-rotate': props.heading || 0,
                   'icon-rotation-alignment': 'map',
                   'icon-pitch-alignment': 'map',
@@ -784,31 +794,6 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   'icon-ignore-placement': true,
                 }}
               />
-            ) : [
-              <Layer
-                key="halo"
-                id="native-truck-puck-halo"
-                type="circle"
-                paint={{
-                  'circle-radius': 18,
-                  'circle-color': '#38BDF8',
-                  'circle-opacity': 0.25,
-                  'circle-pitch-alignment': 'map',
-                }}
-              />,
-              <Layer
-                key="core"
-                id="native-truck-puck-core"
-                type="circle"
-                paint={{
-                  'circle-radius': 10,
-                  'circle-color': '#2563EB',
-                  'circle-stroke-width': 2.5,
-                  'circle-stroke-color': '#FFFFFF',
-                  'circle-pitch-alignment': 'map',
-                }}
-              />,
-            ]}
           </LayerAnnotation>
 
           {props.routePolyline.length > 1 && (
@@ -824,13 +809,13 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   paddingHorizontal: 8,
                   paddingVertical: 4,
                   borderRadius: 14,
-                  backgroundColor: '#0E7490',
+                  backgroundColor: '#A73D09',
                   borderWidth: 2,
-                  borderColor: '#FFFFFF',
+                  borderColor: '#F8F1E3',
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
-                  🎯 Dest
+                <Text style={{ color: '#F8F1E3', fontSize: 12, fontWeight: '900' }}>
+                  Destination
                 </Text>
               </View>
             </Marker>
@@ -850,10 +835,10 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                     {
                       backgroundColor:
                         f.parkingStatus === 'OPEN'
-                          ? '#15803D'
+                          ? '#3E613B'
                           : f.parkingStatus === 'FILLING_UP'
-                            ? '#D97706'
-                            : '#DC2626',
+                            ? '#A73D09'
+                            : '#A83224',
                     },
                   ]}
                 />
@@ -864,15 +849,15 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                     {
                       backgroundColor:
                         f.parkingStatus === 'OPEN'
-                          ? '#15803D'
+                          ? '#3E613B'
                           : f.parkingStatus === 'FILLING_UP'
-                            ? '#D97706'
-                            : '#DC2626',
+                            ? '#A73D09'
+                            : '#A83224',
                     },
                   ]}
                 >
                   <Text style={styles.pinText}>
-                    {fuelPinLabel(f)}
+                    <Icon name="gas-station" size={15} color="#F8F1E3"/>{fuelPinLabel(f).replace('⛽','')}
                   </Text>
                 </View>
               )}
@@ -886,9 +871,9 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               lngLat={[r.longitude, r.latitude]}
               onPress={() => selectMarker(() => props.onSelectFood(r.id))}
             >
-              <View style={[styles.pinPill, { backgroundColor: '#EA580C' }]}>
+              <View style={[styles.pinPill, { backgroundColor: '#A73D09' }]}>
                 <Text style={styles.pinText}>
-                  {r.driverRating > 0 ? `🍔 ${r.driverRating.toFixed(1)}★` : '🍔'}
+                  <Icon name="silverware-fork-knife" size={15} color="#F8F1E3"/>{r.driverRating>0 ? ' '+r.driverRating.toFixed(1)+'★' : ''}
                 </Text>
               </View>
             </Marker>
@@ -901,8 +886,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               lngLat={[d.truckEntranceLng, d.truckEntranceLat]}
               onPress={() => selectMarker(() => props.onSelectDelivery(d.id))}
             >
-              <View style={[styles.pinPill, { backgroundColor: '#0284C7' }]}>
-                <Text style={styles.pinText}>📦 {d.avgWaitMinutes}m</Text>
+              <View style={[styles.pinPill, { backgroundColor: '#A73D09' }]}>
+                <Text style={styles.pinText}>Dock · {d.avgWaitMinutes}m</Text>
               </View>
             </Marker>
           ))}
@@ -919,20 +904,16 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   styles.pinPill,
                   {
                     backgroundColor:
-                      s.tier === 'FREE_BASIC'
-                        ? '#0D9488'
-                        : s.tier === 'FLEET'
-                          ? '#6366F1'
-                          : '#9333EA',
+                      s.tier === 'FREE_BASIC' ? '#3E613B' : s.tier === 'FLEET' ? '#2C2C26' : '#A73D09',
                   },
                 ]}
               >
                 <Text style={styles.pinText}>
                   {s.tier === 'FREE_BASIC'
-                    ? '🆓 Free'
+                    ? 'Free'
                     : s.tier === 'FLEET'
-                      ? '🏢 Fleet'
-                      : `💲 ${String(s.priceLabel).split(' ')[0]}`}
+                      ? 'Fleet'
+                      : String(s.priceLabel).split(' ')[0]}
                 </Text>
               </View>
             </Marker>
@@ -952,18 +933,19 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   <View
                     style={[
                       styles.compactDot,
-                      { backgroundColor: isClosed ? '#15803D' : '#DC2626' },
+                      { backgroundColor: isClosed ? '#3E613B' : '#A83224' },
                     ]}
                   />
                 ) : (
                   <View
                     style={[
                       styles.pinPill,
-                      { backgroundColor: isClosed ? '#15803D' : '#DC2626' },
+                      { backgroundColor: isClosed ? '#3E613B' : '#A83224' },
                     ]}
                   >
                     <Text style={styles.pinText}>
-                      {isOpen ? '⚖️ OPEN' : isClosed ? '⚖️ CLOSED' : '⚠️'}
+                      <Icon name={isOpen || isClosed ? 'scale-balance':'alert-outline'} size={16} color="#F8F1E3"/>
+                      {isOpen ? ' Open' : isClosed ? ' Closed' : ''}
                     </Text>
                   </View>
                 )}
@@ -986,17 +968,17 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                     {
                       backgroundColor:
                         sign.kind === 'HIGHWAY_SHIELD'
-                          ? '#1D4ED8'
+                          ? '#A73D09'
                           : sign.kind === 'WEIGHT_LIMIT'
-                            ? '#FFFFFF'
+                            ? '#F8F1E3'
                             : danger
-                              ? '#DC2626'
-                              : '#FACC15',
+                              ? '#A83224'
+                              : '#FFBF32',
                       borderColor:
                         sign.kind === 'LOW_CLEARANCE' ||
                         sign.kind === 'WEIGHT_LIMIT'
-                          ? '#0F172A'
-                          : '#FFFFFF',
+                          ? '#1A1A16'
+                          : '#F8F1E3',
                     },
                   ]}
                 >
@@ -1004,14 +986,14 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                     style={{
                       color:
                         sign.kind === 'HIGHWAY_SHIELD' || danger
-                          ? '#FFFFFF'
-                          : '#0F172A',
+                          ? '#F8F1E3'
+                          : '#1A1A16',
                       fontSize: 10,
                       fontWeight: '900',
                     }}
                   >
                     {isLow
-                      ? `↕ ${sign.label}`
+                      ? `${sign.label}`
                       : sign.kind === 'WEIGHT_LIMIT'
                         ? `WT ${sign.label}`
                         : sign.kind === 'RAIL_CROSSING'
@@ -1033,72 +1015,13 @@ export default NativeMapLibreView;
 const styles = StyleSheet.create({
   container: { flex: 1 },
   map: { flex: 1 },
-  puckOuter: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(56, 189, 248, 0.28)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  puckCore: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#0EA5E9',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  puckArrow: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  garminChevronWrap: {
-    width: 34,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  garminChevronOutline: {
-    width: 0,
-    height: 0,
-    backgroundColor: 'transparent',
-    borderStyle: 'solid',
-    borderLeftWidth: 16,
-    borderRightWidth: 16,
-    borderBottomWidth: 32,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: '#FFFFFF',
-  },
-  garminChevronCore: {
-    position: 'absolute',
-    top: 6,
-    width: 0,
-    height: 0,
-    backgroundColor: 'transparent',
-    borderStyle: 'solid',
-    borderLeftWidth: 12,
-    borderRightWidth: 12,
-    borderBottomWidth: 24,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: '#2563EB',
-  },
   turnGuideArrowWrap: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8F1E3',
     borderWidth: 2.5,
-    borderColor: '#86198F',
+    borderColor: '#1A1A16',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -1107,15 +1030,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   turnGuideArrowText: {
-    color: '#86198F',
+    color: '#1A1A16',
     fontSize: 15,
     fontWeight: '900',
     lineHeight: 17,
   },
   pinPill: {
-    borderRadius: 999,
+    borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: '#F8F1E3',
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
@@ -1124,10 +1047,10 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: '#F8F1E3',
   },
   pinText: {
-    color: '#FFFFFF',
+    color: '#F8F1E3',
     fontSize: 11,
     fontWeight: '900',
   },
