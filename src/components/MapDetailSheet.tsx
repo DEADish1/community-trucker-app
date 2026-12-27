@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import {
-  fetchRegionalFuelBenchmark,
+  fetchRegionalFuelBenchmarkWithStatus,
   formatFuelPrice,
   RegionalFuelBenchmark,
 } from '../services/fuelPriceService';
@@ -81,15 +81,26 @@ export default function MapDetailSheet({
   const [showPaywall, setShowPaywall] = useState(false);
   const lastGpsLocation = useAppStore((s) => s.lastGpsLocation);
   const [eiaBenchmark, setEiaBenchmark] = useState<RegionalFuelBenchmark | null>(null);
+  const [eiaError, setEiaError] = useState<string | null>(null);
+  const [eiaLoading, setEiaLoading] = useState(false);
 
   useEffect(() => {
     if (!selected || selected.kind !== 'FUEL') return;
     let active = true;
-    void fetchRegionalFuelBenchmark({
+    setEiaLoading(true);
+    setEiaError(null);
+    void fetchRegionalFuelBenchmarkWithStatus({
       latitude: selected.item.latitude,
       longitude: selected.item.longitude,
-    }).then((result) => {
-      if (active && result) setEiaBenchmark(result);
+    }).then(({ benchmark, error }) => {
+      if (!active) return;
+      setEiaLoading(false);
+      if (benchmark) {
+        setEiaBenchmark(benchmark);
+        setEiaError(null);
+      } else {
+        setEiaError(error ?? 'Regional avg unavailable');
+      }
     });
     return () => {
       active = false;
@@ -376,7 +387,7 @@ export default function MapDetailSheet({
                   ? 'Driver-reported live pricing'
                   : 'No live station price reported yet — tap Update Prices below'}
             </Text>
-            {eiaBenchmark && (
+            {eiaBenchmark ? (
               <View
                 style={{
                   flexDirection: 'row',
@@ -400,7 +411,11 @@ export default function MapDetailSheet({
                   <Text style={{ color: '#22C55E' }}>DSL {formatFuelPrice(eiaBenchmark.dieselAvg)}</Text>
                 </Text>
               </View>
-            )}
+            ) : (eiaLoading || eiaError) ? (
+              <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 8 }}>
+                {eiaLoading ? 'Loading regional EIA fuel average…' : `Regional EIA avg unavailable (${eiaError})`}
+              </Text>
+            ) : null}
 
             <View style={styles.tagRow}>
               {selected.item.amenities.map((a) => (

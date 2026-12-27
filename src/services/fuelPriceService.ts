@@ -124,17 +124,22 @@ export function parseEiaFuelResponse(
   };
 }
 
+export interface RegionalFuelFetchResult {
+  benchmark: RegionalFuelBenchmark | null;
+  error: string | null;
+}
+
 /**
- * Fetches official weekly U.S. EIA regional retail gasoline and diesel averages.
- * Uses `EXPO_PUBLIC_EIA_API_KEY` when set, falling back to EIA's public `DEMO_KEY`.
+ * Fetches official weekly U.S. EIA regional retail gasoline and diesel averages
+ * and returns any HTTP/network error string for diagnostics when unavailable.
  */
-export async function fetchRegionalFuelBenchmark(
+export async function fetchRegionalFuelBenchmarkWithStatus(
   coord: LatLng,
-): Promise<RegionalFuelBenchmark | null> {
+): Promise<RegionalFuelFetchResult> {
   const region = getEiaRegionForCoordinate(coord);
   const cached = benchmarkCache.get(region.code);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    return cached;
+    return { benchmark: cached, error: null };
   }
 
   const apiKey = process.env.EXPO_PUBLIC_EIA_API_KEY?.trim() || 'DEMO_KEY';
@@ -152,23 +157,42 @@ export async function fetchRegionalFuelBenchmark(
     `&offset=0&length=12`;
 
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 7000);
     const res = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
-      signal: controller.signal,
     });
-    clearTimeout(timeoutId);
-    if (!res.ok) return cached ?? null;
+    if (!res.ok) {
+      return {
+        benchmark: cached ?? null,
+        error: `EIA HTTP ${res.status}`,
+      };
+    }
 
     const json = await res.json();
     const parsed = parseEiaFuelResponse(json, region);
-    if (parsed) {
-      benchmarkCache.set(region.code, parsed);
+    if (!parsed) {
+      return {
+        benchmark: cached ?? null,
+        error: 'EIA returned empty data',
+      };
     }
-    return parsed ?? cached ?? null;
-  } catch {
-    return cached ?? null;
+    benchmarkCache.set(region.code, parsed);
+    return { benchmark: parsed, error: null };
+  } catch (err) {
+    return {
+      benchmark: cached ?? null,
+      error: err instanceof Error ? err.message : 'EIA network error',
+    };
   }
+}
+
+/**
+ * Fetches official weekly U.S. EIA regional retail gasoline and diesel averages.
+ * Uses `EXPO_PUBLIC_EIA_API_KEY` when set, falling back to EIA's public `DEMO_KEY`.
+ */
+export async function fetchRegionalFuelBenchmark(
+  coord: LatLng,
+): Promise<RegionalFuelBenchmark | null> {
+  const { benchmark } = await fetchRegionalFuelBenchmarkWithStatus(coord);
+  return benchmark;
 }
