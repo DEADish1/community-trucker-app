@@ -1,8 +1,6 @@
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
-import { RigIllustration } from './src/components/RigIllustration';
-import { palette as p } from './src/theme/theme';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
 import {
   applyDownloadedUpdate,
@@ -181,18 +179,11 @@ export default function App() {
         >
           <View style={styles.splash}>
             <View style={styles.splashCenter}>
-              <RigIllustration width={255} />
-              <Text
-                style={{
-                  color: p.ivory,
-                  fontSize: 27,
-                  fontWeight: '900',
-                  letterSpacing: -1,
-                  marginTop: 16,
-                }}
-              >
-                Community Trucker
-              </Text>
+              <Image
+                source={require('./src/assets/community-logo.png')}
+                style={styles.splashLogo}
+                resizeMode="contain"
+              />
             </View>
             <View style={styles.splashFooter}>
               <Text style={styles.splashFrom}>from</Text>
@@ -211,7 +202,7 @@ const styles = StyleSheet.create({
   },
   splash: {
     flex: 1,
-    backgroundColor: '#1A1A16',
+    backgroundColor: '#0F172A',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 56,
@@ -221,19 +212,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  splashLogo: {
+    width: 260,
+    height: 260,
+  },
   splashFooter: {
     alignItems: 'center',
     gap: 2,
   },
   splashFrom: {
-    color: '#CBC3B3',
+    color: '#94A3B8',
     fontSize: 12,
     fontWeight: '600',
     letterSpacing: 1,
     textTransform: 'uppercase',
   },
   splashCompany: {
-    color: '#F8F1E3',
+    color: '#F8FAFC',
     fontSize: 18,
     fontWeight: '900',
     letterSpacing: 1.2,
