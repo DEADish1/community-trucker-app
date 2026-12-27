@@ -2956,7 +2956,7 @@ const styles = StyleSheet.create({
   mapControls: {
     position: 'absolute',
     right: 14,
-    bottom: 148,
+    bottom: 112,
     gap: 8,
   },
   controlBtn: {
@@ -2975,7 +2975,7 @@ const styles = StyleSheet.create({
   },
   bottomStack: {
     position: 'absolute',
-    bottom: 56,
+    bottom: 20,
     left: 12,
     right: 12,
     gap: 10,
