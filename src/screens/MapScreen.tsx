@@ -2945,7 +2945,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   menuItemText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
   },
   stopsSection: {
