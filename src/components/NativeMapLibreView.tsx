@@ -767,11 +767,12 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             animationEasingFunction={Easing.linear}
             lngLat={[props.currentLocation.longitude, props.currentLocation.latitude]}
           >
+            {/* MapLibre injects the source into each direct child layer. */}
             {props.hasActiveRoute || props.followMode ? (
               <Layer
+                key="chevron"
                 id="native-truck-chevron"
                 type="symbol"
-                source="native-truck-puck-src"
                 layout={{
                   'icon-image': 'garmin-chevron',
                   'icon-size': 0.38,
@@ -782,33 +783,31 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   'icon-ignore-placement': true,
                 }}
               />
-            ) : (
-              <>
-                <Layer
-                  id="native-truck-puck-halo"
-                  type="circle"
-                  source="native-truck-puck-src"
-                  paint={{
-                    'circle-radius': 18,
-                    'circle-color': '#38BDF8',
-                    'circle-opacity': 0.25,
-                    'circle-pitch-alignment': 'map',
-                  }}
-                />
-                <Layer
-                  id="native-truck-puck-core"
-                  type="circle"
-                  source="native-truck-puck-src"
-                  paint={{
-                    'circle-radius': 10,
-                    'circle-color': '#2563EB',
-                    'circle-stroke-width': 2.5,
-                    'circle-stroke-color': '#FFFFFF',
-                    'circle-pitch-alignment': 'map',
-                  }}
-                />
-              </>
-            )}
+            ) : [
+              <Layer
+                key="halo"
+                id="native-truck-puck-halo"
+                type="circle"
+                paint={{
+                  'circle-radius': 18,
+                  'circle-color': '#38BDF8',
+                  'circle-opacity': 0.25,
+                  'circle-pitch-alignment': 'map',
+                }}
+              />,
+              <Layer
+                key="core"
+                id="native-truck-puck-core"
+                type="circle"
+                paint={{
+                  'circle-radius': 10,
+                  'circle-color': '#2563EB',
+                  'circle-stroke-width': 2.5,
+                  'circle-stroke-color': '#FFFFFF',
+                  'circle-pitch-alignment': 'map',
+                }}
+              />,
+            ]}
           </LayerAnnotation>
 
           {props.routePolyline.length > 1 && (
