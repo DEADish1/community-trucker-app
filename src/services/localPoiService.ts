@@ -75,6 +75,7 @@ export function getFuelStationsAlongRoute(
 
 interface NominatimHit {
   place_id?: string | number;
+  address?: Record<string, string | undefined>;
   lat: string;
   lon: string;
   display_name?: string;
@@ -405,6 +406,7 @@ function mapNominatimToFuel(hits: NominatimHit[]): FuelStation[] {
     stations.push({
       id,
       name: cleanName,
+      stateCode: parseRegionStateCode(item.address) ?? undefined,
       brand: detectFuelBrand(cleanName, item.display_name),
       latitude: lat,
       longitude: lng,
@@ -544,8 +546,8 @@ function detectFuelBrand(name: string, brand?: string): FuelStation['brand'] {
   if (s.includes('love')) return "Love's";
   if (s.includes('pilot')) return 'Pilot';
   if (s.includes('flying j')) return 'Flying J';
-  if (s.includes('petro')) return 'Petro';
-  if (s.includes('ta ') || s.includes('travelcenters')) return 'TA';
+  if (/\bpetro\b/.test(s)) return 'Petro';
+  if (/\bta\b|travel\s*centers/.test(s)) return 'TA';
   return 'Independent';
 }
 
@@ -613,6 +615,8 @@ export async function fetchLivePoisNear(center: LatLng): Promise<LivePoiBundle> 
       fuelStations.push({
         id: `${idBase}-fuel`,
         name: stationName,
+        stateCode: parseRegionStateCode({ state: tags['addr:state'], state_code: tags['addr:state'] }) ?? undefined,
+        storeNumber: tags.ref,
         brand: detectFuelBrand(stationName, tags.brand),
         latitude: lat,
         longitude: lng,
@@ -861,25 +865,30 @@ export async function fetchCurrentRegionStateCode(coord: LatLng): Promise<string
   ) {
     return cachedRegionCode;
   }
-  lastRegionCheckAt = now;
-  lastRegionCheckCoord = coord;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
 
   try {
     const url =
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2` +
       `&lat=${coord.latitude.toFixed(4)}&lon=${coord.longitude.toFixed(4)}&zoom=5&addressdetails=1`;
     const res = await fetch(url, {
+      signal: controller.signal,
       headers: {
         'User-Agent': 'CommunityTruckerApp/1.1 (trucking-safety-nav)',
         Accept: 'application/json',
       },
     });
-    if (!res.ok) return cachedRegionCode;
+    if (!res.ok) return null;
     const data = (await res.json()) as { address?: Record<string, string | undefined> };
     const code = parseRegionStateCode(data?.address);
-    if (code) cachedRegionCode = code;
-    return cachedRegionCode;
+    cachedRegionCode = code;
+    lastRegionCheckAt = now;
+    lastRegionCheckCoord = coord;
+    return code;
   } catch {
-    return cachedRegionCode;
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

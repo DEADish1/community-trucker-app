@@ -1,3 +1,4 @@
+import { fuelPinLabel } from '../services/stationPriceService';
 import React, { useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
@@ -613,7 +614,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
       }
 
       function computeMarkerSig(p) {
-        var fuelSig = (p.fuelStations || []).map(function(f) { return f.id + ':' + f.dieselPriceCash + ':' + f.parkingStatus; }).join(',');
+        var fuelSig = (p.fuelStations || []).map(function(f) { return f.id + ':' + f.pinLabel + ':' + f.parkingStatus; }).join(',');
         var foodSig = (p.restaurants || []).map(function(r) { return r.id; }).join(',');
         var delSig = (p.deliveries || []).map(function(d) { return d.id + ':' + d.avgWaitMinutes; }).join(',');
         var svcSig = (p.services || []).map(function(s) { return s.id; }).join(',');
@@ -655,7 +656,7 @@ const APPLE_WAZE_HTML = `<!DOCTYPE html>
           el.style.border = '2px solid #FFFFFF';
         } else {
           el.className = 'waze-pin';
-          el.textContent = Number(f.dieselPriceCash) > 0 ? ('⛽ $' + Number(f.dieselPriceCash).toFixed(2)) : '⛽ --';
+          el.textContent = f.pinLabel;
         }
         el.style.background = f.parkingStatus === 'OPEN' ? '#15803D' : (f.parkingStatus === 'FILLING_UP' ? '#D97706' : '#DC2626');
         addElMarker(f.longitude, f.latitude, el, function() { post({ type: 'SELECT_FUEL', id: f.id }); });
@@ -833,7 +834,7 @@ const LeafletMap = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
           heading: props.heading,
           routePolyline: props.routePolyline,
           safetySegments: props.safetySegments,
-          fuelStations: props.fuelStations,
+          fuelStations: props.fuelStations.map(f => ({ ...f, pinLabel: fuelPinLabel(f) })),
           restaurants: props.restaurants,
           deliveries: props.deliveries,
           hazards: props.hazards,

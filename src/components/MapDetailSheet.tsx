@@ -1,3 +1,4 @@
+import { stationPrice, priceSourceLabel } from '../services/stationPriceService';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
 import {
@@ -85,8 +86,9 @@ export default function MapDetailSheet({
   const [eiaLoading, setEiaLoading] = useState(false);
 
   useEffect(() => {
-    if (!selected || selected.kind !== 'FUEL') return;
+    if (!selected || selected.kind !== 'FUEL' || selected.item.areaAverage) return;
     let active = true;
+    setEiaBenchmark(null);
     setEiaLoading(true);
     setEiaError(null);
     void fetchRegionalFuelBenchmarkWithStatus({
@@ -105,7 +107,7 @@ export default function MapDetailSheet({
     return () => {
       active = false;
     };
-  }, [selected?.kind, selected?.item.id]);
+  }, [selected?.kind, selected?.item.id, selected?.kind === 'FUEL' && selected.item.areaAverage]);
   const [canopyInput, setCanopyInput] = useState('');
   const [gasInput, setGasInput] = useState('');
   const [cashInput, setCashInput] = useState('');
@@ -181,6 +183,7 @@ export default function MapDetailSheet({
     };
     setSelectedItem({ kind: 'FUEL', item: updated });
     void persistFuelPriceUpdate(station.id, {
+      gasPriceCash: gas,
       dieselPriceCash: cash,
       dieselPriceCredit: credit,
       defPrice: def,
@@ -348,19 +351,15 @@ export default function MapDetailSheet({
 
             <View style={styles.priceRow}>
               <View style={[styles.priceBox, { backgroundColor: '#450A0A', borderColor: '#EF4444' }]}>
-                <Text style={[styles.priceLabel, { color: '#FCA5A5' }]}>GAS</Text>
+                <Text style={[styles.priceLabel, { color: '#FCA5A5' }]}>GAS{!stationPrice(selected.item, 'gas') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
                 <Text style={[styles.priceVal, { color: '#EF4444' }]}>
-                  {selected.item.gasPriceCash && selected.item.gasPriceCash > 0
-                    ? `$${selected.item.gasPriceCash.toFixed(2)}`
-                    : '--'}
+                  {formatFuelPrice(stationPrice(selected.item, 'gas') ?? selected.item.areaAverage?.gas)}
                 </Text>
               </View>
               <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#22C55E' }]}>
-                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DIESEL CASH</Text>
+                <Text style={[styles.priceLabel, { color: '#86EFAC' }]}>DIESEL{!stationPrice(selected.item, 'diesel') && selected.item.areaAverage ? ' · ' + selected.item.areaAverage.state + ' AVG' : ''}</Text>
                 <Text style={[styles.priceVal, { color: '#22C55E' }]}>
-                  {selected.item.dieselPriceCash > 0
-                    ? `$${selected.item.dieselPriceCash.toFixed(2)}`
-                    : '--'}
+                  {formatFuelPrice(stationPrice(selected.item, 'diesel') ?? selected.item.areaAverage?.diesel)}
                 </Text>
               </View>
               <View style={[styles.priceBox, { backgroundColor: '#052E16', borderColor: '#16A34A' }]}>
@@ -381,13 +380,9 @@ export default function MapDetailSheet({
               </View>
             </View>
             <Text style={{ color: theme.textMuted, fontSize: 11, fontWeight: '700', marginBottom: 4 }}>
-              {selected.item.priceSource === 'OSM'
-                ? 'Live OpenStreetMap pump pricing'
-                : selected.item.priceSource === 'DRIVER'
-                  ? 'Driver-reported live pricing'
-                  : 'No live station price reported yet — tap Update Prices below'}
+              {priceSourceLabel(selected.item)}
             </Text>
-            {eiaBenchmark ? (
+            {selected.item.areaAverage ? null : eiaBenchmark ? (
               <View
                 style={{
                   flexDirection: 'row',

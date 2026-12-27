@@ -55,6 +55,7 @@ function getClients(): { db: Firestore; storage: FirebaseStorage } | null {
 type FuelStationPatch = Partial<
   Pick<
     FuelStation,
+    | 'gasPriceCash'
     | 'dieselPriceCash'
     | 'dieselPriceCredit'
     | 'defPrice'

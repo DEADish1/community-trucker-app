@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { usePricedFuelStations } from '../store/useFuelMarket';
+import React, { useMemo, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -14,11 +15,8 @@ import FuelCardReportSection, {
 } from '../components/FuelCardReportSection';
 import { MODAL_TOP_PADDING } from '../components/modalLayout';
 import SubscriptionPaywallModal from '../components/SubscriptionPaywallModal';
-import {
-  fetchRegionalFuelBenchmark,
-  formatFuelPrice,
-  RegionalFuelBenchmark,
-} from '../services/fuelPriceService';
+import FuelMarketPanel from '../components/FuelMarketPanel';
+import { stationPrice, priceSourceLabel, stationPriceText } from '../services/stationPriceService';
 import {
   formatInchesToFeetInches,
   parseHeightToInches,
@@ -48,20 +46,9 @@ export default function FuelStationFinderScreen({
 }: FuelStationFinderScreenProps) {
   const themeMode = useAppStore((s) => s.themeMode);
   const theme = getTheme(themeMode);
-  const fuelStations = useAppStore((s) => s.fuelStations);
+  const fuelStations = usePricedFuelStations();
   const lastGpsLocation = useAppStore((s) => s.lastGpsLocation);
   const routeStops = useAppStore((s) => s.routeStops);
-  const [eiaBenchmark, setEiaBenchmark] = useState<RegionalFuelBenchmark | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void fetchRegionalFuelBenchmark(lastGpsLocation).then((result) => {
-      if (active && result) setEiaBenchmark(result);
-    });
-    return () => {
-      active = false;
-    };
-  }, [Math.round(lastGpsLocation.latitude), Math.round(lastGpsLocation.longitude)]);
   const addRouteStop = useAppStore((s) => s.addRouteStop);
   const setRouteStops = useAppStore((s) => s.setRouteStops);
   const setDestination = useAppStore((s) => s.setDestination);
@@ -123,10 +110,7 @@ export default function FuelStationFinderScreen({
           return (rb.avgRating ?? b.truckerRating) - (ra.avgRating ?? a.truckerRating);
         }
       }
-      const aHasPrice = a.dieselPriceCash > 0 ? 1 : 0;
-      const bHasPrice = b.dieselPriceCash > 0 ? 1 : 0;
-      if (bHasPrice !== aHasPrice) return bHasPrice - aHasPrice;
-      return a.dieselPriceCash - b.dieselPriceCash;
+      return (stationPrice(a, 'diesel') ?? Infinity) - (stationPrice(b, 'diesel') ?? Infinity);
     });
   }, [fuelStations, onlyOpenParking, onlyFleetNetwork, fleetSettings, reviews, searchQuery, sortRecommended]);
 
@@ -170,7 +154,9 @@ export default function FuelStationFinderScreen({
           )}
         </View>
 
-        <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          <FuelMarketPanel location={lastGpsLocation} theme={theme} />
+          <Text style={[styles.name, { color: theme.text }]}>Fuel &amp; parking stops</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -203,7 +189,7 @@ export default function FuelStationFinderScreen({
                   fontSize: 13,
                 }}
               >
-                {sortRecommended ? '👍 Trucker Recommended' : 'Sort: Lowest Price'}
+                {sortRecommended ? '👍 Trucker Recommended' : 'Lowest diesel'}
               </Text>
             </Pressable>
             <Pressable
@@ -255,33 +241,10 @@ export default function FuelStationFinderScreen({
               </Pressable>
             )}
           </View>
-        </View>
-
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-          {eiaBenchmark && (
-            <View
-              style={[
-                styles.eiaBanner,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.eiaTitle, { color: theme.text }]}>
-                  🇺🇸 {eiaBenchmark.regionLabel} Avg (EIA Weekly)
-                </Text>
-                <Text style={[styles.eiaSub, { color: theme.textMuted }]}>
-                  Regional benchmark · wk of {eiaBenchmark.period || 'latest'} · tap a station to report live pump prices
-                </Text>
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Text style={{ color: '#EF4444', fontWeight: '900', fontSize: 12 }}>
-                  GAS {formatFuelPrice(eiaBenchmark.gasAvg)}
-                </Text>
-                <Text style={{ color: '#22C55E', fontWeight: '900', fontSize: 13 }}>
-                  DSL {formatFuelPrice(eiaBenchmark.dieselAvg)}
-                </Text>
-              </View>
-            </View>
+          {sortedStations.length === 0 && (
+            <Text style={[styles.meta, { color: theme.textMuted }]}>
+              {fuelStations.length ? 'No stops match these filters.' : 'No nearby stops loaded yet.'}
+            </Text>
           )}
           {sortedStations.map((station) => {
             const added = routeStops.some((s) => s.id === station.id);
@@ -323,19 +286,17 @@ export default function FuelStationFinderScreen({
                     )}
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                    <Text style={{ color: '#EF4444', fontWeight: '900', fontSize: 13 }}>
+                    <Text style={{ color: theme.text, fontWeight: '900', fontSize: 13 }}>
                       GAS{' '}
-                      {station.gasPriceCash && station.gasPriceCash > 0
-                        ? `$${station.gasPriceCash.toFixed(2)}`
-                        : '--'}
+                      {stationPriceText(station, 'gas')}
                     </Text>
-                    <Text style={{ color: '#22C55E', fontWeight: '900', fontSize: 14 }}>
+                    <Text style={{ color: theme.success, fontWeight: '900', fontSize: 14 }}>
                       DSL{' '}
-                      {station.dieselPriceCash > 0
-                        ? `$${station.dieselPriceCash.toFixed(2)}`
-                        : '--'}
+                      {stationPriceText(station, 'diesel')}
                     </Text>
                   </View>
+                </View>
+                <View style={styles.filterRow}>
                   <Pressable
                     onPress={() => {
                       if (!canCommercialCards) {
@@ -392,11 +353,9 @@ export default function FuelStationFinderScreen({
                   </Text>
                 )}
                 <Text style={[styles.meta, { color: theme.textMuted }]}>
-                  Dsl Credit{' '}
-                  {station.dieselPriceCredit > 0
-                    ? `$${station.dieselPriceCredit.toFixed(2)}`
-                    : '--'}{' '}
-                  · DEF {station.defPrice > 0 ? `$${station.defPrice.toFixed(2)}` : '--'} ·{' '}
+                  {priceSourceLabel(station)}{'\n'}
+                  {station.dieselPriceCredit > 0 ? `Diesel credit $${station.dieselPriceCredit.toFixed(2)} · ` : ''}
+                  {station.defPrice > 0 ? `DEF $${station.defPrice.toFixed(2)} · ` : ''}
                   Parking: {station.parkingStatus.replace('_', ' ')}
                 </Text>
                 <View style={styles.canopyRow}>
@@ -536,21 +495,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   list: { padding: 16, gap: 12 },
-  eiaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  eiaTitle: { fontSize: 12, fontWeight: '900' },
-  eiaSub: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   card: { borderRadius: 16, borderWidth: 1.5, padding: 14, gap: 8 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  name: { fontSize: 17, fontWeight: '800', flex: 1 },
+  name: { fontSize: 17, fontWeight: '800' },
   price: { fontSize: 20, fontWeight: '900' },
   meta: { fontSize: 13, fontWeight: '600' },
   addBtn: {

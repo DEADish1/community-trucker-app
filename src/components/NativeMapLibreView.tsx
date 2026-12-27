@@ -1,3 +1,4 @@
+import { fuelPinLabel } from '../services/stationPriceService';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Easing, StyleSheet, Text, View } from 'react-native';
 import {
@@ -871,7 +872,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                   ]}
                 >
                   <Text style={styles.pinText}>
-                    {f.dieselPriceCash > 0 ? `⛽ $${f.dieselPriceCash.toFixed(2)}` : '⛽ --'}
+                    {fuelPinLabel(f)}
                   </Text>
                 </View>
               )}

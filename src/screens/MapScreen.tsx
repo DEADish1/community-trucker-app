@@ -1,3 +1,4 @@
+import { usePricedFuelStations, useRefreshFuelMarket, useFuelMarket } from '../store/useFuelMarket';
 import * as Location from 'expo-location';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -180,7 +181,7 @@ export default function MapScreen({
   const offlineZones = useAppStore((s) => s.offlineZones);
   const mergeLivePois = useAppStore((s) => s.mergeLivePois);
   const setLastGpsLocation = useAppStore((s) => s.setLastGpsLocation);
-  const fuelStations = useAppStore((s) => s.fuelStations);
+  const fuelStations = usePricedFuelStations();
   const restaurants = useAppStore((s) => s.restaurants);
   const deliveries = useAppStore((s) => s.deliveries);
   const services = useAppStore((s) => s.services);
@@ -323,12 +324,16 @@ export default function MapScreen({
     voiceAlertsEnabled,
   ]);
 
-  // Auto-detect US state / Canadian province border crossings while live GPS mileage tracking is active
+  // Reuse the jurisdiction lookup for fuel prices and IFTA mileage.
+  const [region, setRegion] = useState<string | null>();
+  const fuelRefresh = useFuelMarket(s => s.refresh);
+  useRefreshFuelMarket(region);
   useEffect(() => {
-    if (!liveMileageTracker.active) return;
     let cancelled = false;
     void fetchCurrentRegionStateCode(currentLocation).then((regionCode) => {
-      if (!cancelled && regionCode) {
+      if (cancelled) return;
+      setRegion(regionCode);
+      if (liveMileageTracker.active && regionCode) {
         useLogStore
           .getState()
           .updateLiveTrackerState(regionCode, activeProfile?.name ?? 'Truck Rig');
@@ -339,8 +344,9 @@ export default function MapScreen({
     };
   }, [
     liveMileageTracker.active,
-    Math.round(currentLocation.latitude * 50),
-    Math.round(currentLocation.longitude * 50),
+    fuelRefresh,
+    Math.round(currentLocation.latitude * (liveMileageTracker.active ? 50 : 10)),
+    Math.round(currentLocation.longitude * (liveMileageTracker.active ? 50 : 10)),
     activeProfile?.name,
   ]);
 
@@ -1061,7 +1067,7 @@ export default function MapScreen({
         }
         onUserPan={() => setFollowMode(false)}
         onSelectFuel={(id) => {
-          const item = fuelStations.find((f) => f.id === id);
+          const item = visibleFuel.find((f) => f.id === id);
           if (item) setSelectedItem({ kind: 'FUEL', item });
         }}
         onSelectFood={(id) => {
@@ -2526,7 +2532,9 @@ export default function MapScreen({
 
       {/* Unified Pin Detail Bottom Sheet */}
       <MapDetailSheet
-        selected={selectedItem}
+        selected={selectedItem?.kind === 'FUEL'
+          ? { kind: 'FUEL', item: fuelStations.find(f => f.id === selectedItem.item.id) ?? selectedItem.item }
+          : selectedItem}
         theme={theme}
         onClose={() => setSelectedItem(null)}
       />

@@ -1,3 +1,5 @@
+import { stationPrice, stationPriceText } from '../services/stationPriceService';
+import { usePricedFuelStations } from '../store/useFuelMarket';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -85,7 +87,7 @@ export default function DestinationSearchModal({
   onClose,
 }: DestinationSearchModalProps) {
   const deliveries = useAppStore((s) => s.deliveries);
-  const fuelStations = useAppStore((s) => s.fuelStations);
+  const fuelStations = usePricedFuelStations();
   const restaurants = useAppStore((s) => s.restaurants);
   const reviews = useReviewStore((s) => s.reviews);
   const fleetSettings = useFleetStore((s) => s.fleetSettings);
@@ -177,7 +179,7 @@ export default function DestinationSearchModal({
             id: station.id,
             kind: 'FUEL' as const,
             label: station.name,
-            subtitle: `${distanceMiles.toFixed(1)} mi${distLabel} · ${station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'} · ${
+            subtitle: `${distanceMiles.toFixed(1)} mi${distLabel} · ${stationPriceText(station, 'diesel')} · ${
               station.canopyHeightInches
                 ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)}`
                 : 'Canopy ?'
@@ -210,7 +212,7 @@ export default function DestinationSearchModal({
             id: station.id,
             kind: 'FUEL' as const,
             label: station.name,
-            subtitle: `${distanceMiles.toFixed(1)} mi from ${stopName} · ${station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'} · ${
+            subtitle: `${distanceMiles.toFixed(1)} mi from ${stopName} · ${stationPriceText(station, 'diesel')} · ${
               station.canopyHeightInches
                 ? `Canopy ${formatInchesToFeetInches(station.canopyHeightInches)}`
                 : 'Canopy ?'
@@ -271,7 +273,7 @@ export default function DestinationSearchModal({
           id: f.id,
           kind: 'FUEL' as const,
           label: f.name,
-          subtitle: `${dist.toFixed(1)} mi · ${recText}Diesel ${f.dieselPriceCash > 0 ? `$${f.dieselPriceCash.toFixed(2)}` : '--'} · ${f.parkingStatus}`,
+          subtitle: `${dist.toFixed(1)} mi · ${recText}Diesel ${stationPriceText(f, 'diesel')} · ${f.parkingStatus}`,
           coordinate: { latitude: f.latitude, longitude: f.longitude },
         };
       });
@@ -970,11 +972,11 @@ export default function DestinationSearchModal({
                               : `+${detourMiles.toFixed(1)} mi off route`}{' '}
                             · {originMiles.toFixed(1)} mi ahead ·{' '}
                             <Text style={{ color: '#22C55E', fontWeight: '900' }}>
-                              DSL {station.dieselPriceCash > 0 ? `$${station.dieselPriceCash.toFixed(2)}` : '--'}
+                              DSL {stationPriceText(station, 'diesel')}
                             </Text>
-                            {station.gasPriceCash && station.gasPriceCash > 0 ? (
+                            {stationPrice(station, 'gas') || station.areaAverage ? (
                               <Text style={{ color: '#EF4444', fontWeight: '900' }}>
-                                {' '}· GAS ${station.gasPriceCash.toFixed(2)}
+                                {' '}· GAS {stationPriceText(station, 'gas')}
                               </Text>
                             ) : null}
                             {rev.count > 0 ? ` · 👍 ${rev.recommendPct}% (${rev.count})` : ''}

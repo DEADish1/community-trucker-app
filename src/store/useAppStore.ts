@@ -312,7 +312,25 @@ export const useAppStore = create<AppState>()(
             for (const item of incoming) map.set(item.id, item);
             return Array.from(map.values());
           };
-          const mergedFuel = mergeById(state.fuelStations, fuel).map((station) => {
+          // A POI refresh only knows about OSM. Keep recent driver reports on the same stop.
+          const reports = new Map(state.fuelStations
+            .filter(f => f.priceSource === 'DRIVER' && Date.now() - f.priceUpdatedAt < 48 * 3600000)
+            .map(f => [f.id, f]));
+          const incomingFuel = fuel.map(f => {
+            const report = reports.get(f.id);
+            if (!report || f.priceSource === 'DRIVER') return f;
+            return {
+              ...f,
+              gasPriceCash: report.gasPriceCash,
+              dieselPriceCash: report.dieselPriceCash,
+              dieselPriceCredit: report.dieselPriceCredit,
+              defPrice: report.defPrice,
+              priceSource: report.priceSource,
+              priceUpdatedAt: report.priceUpdatedAt,
+              parkingStatus: report.parkingStatus,
+            };
+          });
+          const mergedFuel = mergeById(state.fuelStations, incomingFuel).map((station) => {
             const ov = state.canopyOverrides[station.id];
             const cardReps = state.fuelCardOverrides[station.id] ?? station.fleetCardReports;
             if (!ov && !cardReps) return station;

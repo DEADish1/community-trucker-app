@@ -117,8 +117,34 @@ export interface DriverRestaurant {
   tags: string[]; // e.g., ["24/7", "Clean Showers", "Good Coffee"]
 }
 
+export interface StateAverage {
+  state: string;
+  date: string;
+  gas: number;
+  diesel: number;
+}
+
+export interface PostedFuelPrice {
+  price: number;
+  reportedAt: number;
+}
+
+export interface StationQuote {
+  id: string;
+  name: string;
+  city: string;
+  state: string;
+  location?: LatLng;
+  gas?: PostedFuelPrice;
+  diesel?: PostedFuelPrice;
+}
+
 export interface FuelStation {
   id: string;
+  stateCode?: string;
+  storeNumber?: string;
+  posted?: StationQuote;
+  areaAverage?: StateAverage;
   name: string; // e.g., "Love's Travel Stop #412"
   brand: "Love's" | 'Pilot' | 'Flying J' | 'TA' | 'Petro' | 'Independent';
   latitude: number;
