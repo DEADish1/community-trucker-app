@@ -1,9 +1,22 @@
-import { Dimensions, Platform } from 'react-native';
+import { Dimensions, Platform, useWindowDimensions } from 'react-native';
 
 function isIosNotchOrIslandPhone(): boolean {
   if (Platform.OS !== 'ios' || Platform.isPad) return false;
   const { width, height } = Dimensions.get('window');
   return Math.max(width, height) >= 812;
+}
+
+/**
+ * Reactive safe top offset that recalculates dynamically on rotation and iPad Split View / Stage Manager resizes.
+ */
+export function useModalTopPadding(): number {
+  const { width, height } = useWindowDimensions();
+  if (Platform.OS !== 'ios') return 0;
+  if (Platform.isPad) return 20;
+  if (Math.max(width, height) >= 812) {
+    return width > height ? 14 : 54;
+  }
+  return 20;
 }
 
 /**

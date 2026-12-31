@@ -8,7 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MODAL_TOP_PADDING } from './modalLayout';
+import { useModalTopPadding } from './modalLayout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DiagnosticCategory,
   DiagnosticSeverity,
@@ -61,6 +62,8 @@ export default function DiagnosticsLogsModal({
   onClose,
 }: DiagnosticsLogsModalProps) {
   const logs = useDiagnosticsStore((s) => s.logs);
+  const insets = useSafeAreaInsets();
+  const modalTopPad = useModalTopPadding();
   const clearLogs = useDiagnosticsStore((s) => s.clearLogs);
   const exportReportText = useDiagnosticsStore((s) => s.exportReportText);
   const [filter, setFilter] = useState<FilterKey>('ALL');
@@ -94,7 +97,7 @@ export default function DiagnosticsLogsModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
+      <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: Math.max(insets.top, modalTopPad) }]}>
         <View style={[styles.header, { borderBottomColor: theme.border }]}>
           <Text style={[styles.title, { color: theme.text }]}>
             Error & Trip Diagnostics
@@ -246,7 +249,7 @@ export default function DiagnosticsLogsModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: MODAL_TOP_PADDING },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
