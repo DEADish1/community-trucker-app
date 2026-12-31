@@ -17,6 +17,7 @@ import ServicesScreen from './src/screens/ServicesScreen';
 import TripLogScreen from './src/screens/TripLogScreen';
 import TruckProfileScreen from './src/screens/TruckProfileScreen';
 import { useAppStore } from './src/store/useAppStore';
+import { logDiagnostic } from './src/store/useDiagnosticsStore';
 import {
   hasFeatureAccess,
   PaidFeatureKey,
@@ -60,6 +61,25 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    logDiagnostic({
+      severity: 'INFO',
+      category: 'SYSTEM',
+      event: 'APP_COLD_LAUNCH',
+      message: 'Community Trucker launched from closed state.',
+    });
+    const errorUtils = (globalThis as { ErrorUtils?: { getGlobalHandler?: () => (e: unknown, isFatal?: boolean) => void; setGlobalHandler?: (h: (e: unknown, isFatal?: boolean) => void) => void } }).ErrorUtils;
+    const prevHandler = errorUtils?.getGlobalHandler?.();
+    if (errorUtils?.setGlobalHandler) {
+      errorUtils.setGlobalHandler((err, isFatal) => {
+        logDiagnostic({
+          severity: isFatal ? 'CRITICAL' : 'ERROR',
+          category: 'SYSTEM',
+          event: isFatal ? 'FATAL_JS_ERROR' : 'UNCAUGHT_JS_ERROR',
+          message: err instanceof Error ? err.message : String(err),
+        });
+        prevHandler?.(err, isFatal);
+      });
+    }
     const timer = setTimeout(() => {
       if (active) setShowSplash(false);
     }, 3000);

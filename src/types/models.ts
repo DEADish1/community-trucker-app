@@ -350,6 +350,8 @@ export interface TruckRouteResult {
   steps?: RouteStep[];
   truckSpeedLimitMph?: number;
   clearanceWarning?: string | null;
+  blockedByLowBridge?: boolean;
+  blockingBridgeLabel?: string | null;
 }
 
 export interface FuelLogEntry {

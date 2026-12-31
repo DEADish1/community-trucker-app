@@ -47,6 +47,7 @@ import {
 } from '../services/roadSignService';
 import {
   adjustDurationForSpeedPolicy,
+  buildBridgeDetourWaypoints,
   calculateTruckRoute,
   calculateTruckRouteOptions,
   computeBearingDegrees,
@@ -65,6 +66,7 @@ import {
   summarizeFuelCardReports,
   useAppStore,
 } from '../store/useAppStore';
+import { useDiagnosticsStore } from '../store/useDiagnosticsStore';
 import {
   INITIAL_TEMP_ADMIN,
   SEED_ADMIN_CREDENTIALS,
@@ -1776,4 +1778,39 @@ test('fuelPriceService maps U.S. PADD regions, formats prices, and parses EIA re
   assert.equal(parsed.dieselAvg, 3.782);
   assert.equal(parsed.period, '2026-12-21');
   assert.equal(parsed.source, 'EIA');
+});
+
+test('low-bridge detour generator and diagnostics store record & export safety events', () => {
+  const bridge = {
+    id: 'osms-way-957012340-mh',
+    kind: 'LOW_CLEARANCE' as const,
+    label: `10'6"`,
+    heightInches: 126,
+    latitude: 42.2544134,
+    longitude: -72.3895033,
+  };
+  const bypasses = buildBridgeDetourWaypoints(
+    bridge,
+    { latitude: 42.23, longitude: -72.42 },
+    { latitude: 42.29, longitude: -72.36 },
+  );
+  assert.equal(bypasses.length, 6);
+  assert.ok(bypasses.every((b) => b.label.includes(`10'6"`)));
+  assert.ok(bypasses.every((b) => b.latitude !== bridge.latitude || b.longitude !== bridge.longitude));
+
+  useDiagnosticsStore.getState().clearLogs();
+  useDiagnosticsStore.getState().logEvent({
+    severity: 'CRITICAL',
+    category: 'BRIDGE',
+    event: 'LOW_BRIDGE_NO_BYPASS_FOUND',
+    message: `Avoid 10'6" bridge for Hino Box`,
+    truckName: 'Hino Box',
+    rigHeightInches: 157,
+    lat: 42.2544134,
+    lng: -72.3895033,
+  });
+  const report = useDiagnosticsStore.getState().exportReportText();
+  assert.ok(report.includes('LOW_BRIDGE_NO_BYPASS_FOUND'));
+  assert.ok(report.includes('Hino Box'));
+  assert.ok(report.includes(`13'1"`));
 });

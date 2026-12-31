@@ -74,6 +74,7 @@ import {
 import { useHazardStore } from '../store/useHazardStore';
 import { getReviewSummary, useReviewStore } from '../store/useReviewStore';
 import { useSafetyStore } from '../store/useSafetyStore';
+import { logDiagnostic } from '../store/useDiagnosticsStore';
 import {
   hasFeatureAccess,
   PaidFeatureKey,
@@ -278,6 +279,16 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   segmentsRef.current = segments;
   const roadSignsRef = useRef(roadSigns);
   roadSignsRef.current = roadSigns;
+  const offlineZonesRef = useRef(offlineZones);
+  offlineZonesRef.current = offlineZones;
+  const getAllKnownSigns = () => {
+    const byId = new Map<string, RoadSign>();
+    for (const z of offlineZonesRef.current) {
+      for (const s of z.signs ?? []) byId.set(s.id, s);
+    }
+    for (const s of roadSignsRef.current) byId.set(s.id, s);
+    return Array.from(byId.values());
+  };
   const voiceAlertsEnabledRef = useRef(voiceAlertsEnabled);
   voiceAlertsEnabledRef.current = voiceAlertsEnabled;
   const lastGovAlertAtRef = useRef<number>(0);
@@ -657,6 +668,16 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       lastRerouteAtRef.current = now;
       setIsRerouting(true);
       speakAlert('Off route, rerouting', voiceAlertsEnabledRef.current);
+      logDiagnostic({
+        severity: 'INFO',
+        category: 'TRIP',
+        event: 'TRIP_REROUTE',
+        message: `Driver went off route toward ${destination.label}; recalculating.`,
+        truckName: effectiveProfile?.name,
+        rigHeightInches: effectiveProfile?.heightInches,
+        lat: currentLocation.latitude,
+        lng: currentLocation.longitude,
+      });
     }
 
     calculateTruckRoute({
@@ -666,7 +687,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       stops: effectiveStops,
       truckProfile: effectiveProfile,
       avoidSegmentIds: avoidIds,
-      roadSigns: roadSignsRef.current,
+      roadSigns: getAllKnownSigns(),
       safetySegments: Object.values(segmentsRef.current),
     })
       .then((res) => {

@@ -12,6 +12,7 @@ import {
   TruckRouteResult,
 } from '../types/models';
 import { getEffectiveHereApiKey } from './configService';
+import { logDiagnostic } from '../store/useDiagnosticsStore';
 
 const ROUTE_FETCH_TIMEOUT_MS = 8500;
 
@@ -1094,14 +1095,104 @@ function dedupeCandidateRoutes(routes: TruckRouteResult[]): TruckRouteResult[] {
 }
 
 /**
+ * Returns a copy of `route` annotated with exact low-bridge blocking flags
+ * so routing sorters and UI never treat an unsafe bridge route as clear.
+ */
+function annotateRouteClearance(
+  route: TruckRouteResult,
+  params: CalculateTruckRouteParams,
+): TruckRouteResult {
+  const rigHeight = params.truckProfile?.heightInches ?? 162;
+  const blockingBridge = findRouteLowBridgeSign(
+    route.polyline,
+    rigHeight,
+    params.roadSigns,
+    0.08,
+  );
+  const clearanceWarning = scanPolylineRestrictions(
+    route.polyline,
+    params.truckProfile,
+    params.roadSigns,
+    params.safetySegments,
+  );
+  return {
+    ...route,
+    clearanceWarning,
+    blockedByLowBridge: Boolean(blockingBridge),
+    blockingBridgeLabel: blockingBridge?.label ?? null,
+  };
+}
+
+/**
+ * Generates perpendicular detour waypoints around a blocking low bridge
+ * so car-only fallback engines (OSRM) or alternative probes can route around it.
+ */
+export function buildBridgeDetourWaypoints(
+  bridge: RoadSign,
+  origin: LatLng,
+  destination: LatLng,
+): RouteStop[] {
+  const dLat = destination.latitude - origin.latitude;
+  const dLng = destination.longitude - origin.longitude;
+  const cosLat = Math.max(0.2, Math.cos((bridge.latitude * Math.PI) / 180));
+  const vx = dLng * cosLat;
+  const vy = dLat;
+  const mag = Math.hypot(vx, vy) || 1;
+  // Perpendicular unit vector in local miles
+  const px = -vy / mag;
+  const py = vx / mag;
+
+  const distancesMiles = [0.6, 1.5, 2.8];
+  const stops: RouteStop[] = [];
+  for (const dist of distancesMiles) {
+    for (const side of [-1, 1]) {
+      const latOffset = (py * dist * side) / 69.0;
+      const lngOffset = (px * dist * side) / (69.172 * cosLat);
+      stops.push({
+        id: `bridge-bypass-${bridge.id}-${dist}-${side > 0 ? 'r' : 'l'}`,
+        label: `Bridge Bypass (${bridge.label})`,
+        latitude: bridge.latitude + latOffset,
+        longitude: bridge.longitude + lngOffset,
+        kind: 'WAYPOINT',
+      });
+    }
+  }
+  return stops;
+}
+
+async function probeRoutesAroundLowBridge(
+  params: CalculateTruckRouteParams,
+  bridge: RoadSign,
+): Promise<TruckRouteResult[]> {
+  const detourStops = buildBridgeDetourWaypoints(bridge, params.origin, params.destination);
+  const existingStops = params.stops ?? [];
+  const results = await Promise.all(
+    detourStops.map((bypass) => {
+      const probeParams: CalculateTruckRouteParams = {
+        ...params,
+        stops: [...existingStops, bypass],
+      };
+      return fetchOsrmRoutes(probeParams);
+    }),
+  );
+  return results
+    .flat()
+    .map((rt) => annotateRouteClearance(rt, params))
+    .filter((rt) => !rt.blockedByLowBridge);
+}
+
+/**
  * Computes up to 3 distinct route options for route selection (Direct/Shortest, Fastest, Alternate),
- * each with turn count, duration, and distance.
+ * each with turn count, duration, and distance. Always ranks clear routes above any route blocked
+ * by a low bridge and probes detour corridors whenever a low bridge is detected.
  */
 export async function calculateTruckRouteOptions(
   params: CalculateTruckRouteParams,
 ): Promise<TruckRouteOption[]> {
   const apiKey = getEffectiveHereApiKey();
+  const rigHeight = params.truckProfile?.heightInches ?? 162;
   let pool: TruckRouteResult[] = [];
+  let engineUsed: 'HERE_TRUCK' | 'OSRM_FALLBACK' | 'MOCK' = 'MOCK';
 
   if (apiKey) {
     const [fastRoutes, shortRoutes] = await Promise.all([
@@ -1109,13 +1200,85 @@ export async function calculateTruckRouteOptions(
       fetchHereRoutes(params, 'short', 0),
     ]);
     pool = [...shortRoutes, ...fastRoutes];
+    if (pool.length > 0) engineUsed = 'HERE_TRUCK';
   }
 
   if (pool.length === 0) {
     pool = await fetchOsrmRoutes(params);
+    if (pool.length > 0) {
+      engineUsed = 'OSRM_FALLBACK';
+      if (!apiKey) {
+        logDiagnostic({
+          severity: 'WARN',
+          category: 'API',
+          event: 'OSRM_FALLBACK_NO_HERE_KEY',
+          message:
+            'No HERE Truck API key configured — using OSRM car routing with local low-bridge avoidance.',
+          truckName: params.truckProfile?.name,
+          rigHeightInches: rigHeight,
+          lat: params.origin.latitude,
+          lng: params.origin.longitude,
+        });
+      }
+    }
   }
 
-  let candidates = dedupeCandidateRoutes(pool);
+  let candidates = dedupeCandidateRoutes(
+    pool.map((rt) => annotateRouteClearance(rt, params)),
+  );
+
+  // If ANY candidate passes under a low bridge, immediately probe detour corridors around it
+  const blockedCandidate = candidates.find((c) => c.blockedByLowBridge);
+  if (blockedCandidate) {
+    const bridge = findRouteLowBridgeSign(
+      blockedCandidate.polyline,
+      rigHeight,
+      params.roadSigns,
+      0.08,
+    );
+    if (bridge) {
+      logDiagnostic({
+        severity: 'WARN',
+        category: 'BRIDGE',
+        event: 'LOW_BRIDGE_ON_CANDIDATE_ROUTE',
+        message: `Initial route hit ${bridge.label} bridge (rig ${Math.floor(rigHeight / 12)}'${rigHeight % 12}") — probing bypass detours.`,
+        truckName: params.truckProfile?.name,
+        rigHeightInches: rigHeight,
+        lat: bridge.latitude,
+        lng: bridge.longitude,
+        meta: {
+          bridgeId: bridge.id,
+          bridgeInches: bridge.heightInches ?? null,
+          engine: engineUsed,
+        },
+      });
+      const bypassRoutes = await probeRoutesAroundLowBridge(params, bridge);
+      if (bypassRoutes.length > 0) {
+        candidates = dedupeCandidateRoutes([...bypassRoutes, ...candidates]);
+        logDiagnostic({
+          severity: 'INFO',
+          category: 'BRIDGE',
+          event: 'LOW_BRIDGE_BYPASS_FOUND',
+          message: `Found ${bypassRoutes.length} clear detour route(s) avoiding ${bridge.label} bridge.`,
+          truckName: params.truckProfile?.name,
+          rigHeightInches: rigHeight,
+          lat: bridge.latitude,
+          lng: bridge.longitude,
+        });
+      } else {
+        logDiagnostic({
+          severity: 'CRITICAL',
+          category: 'BRIDGE',
+          event: 'LOW_BRIDGE_NO_BYPASS_FOUND',
+          message: `NO clear bypass found around ${bridge.label} bridge for ${params.destinationLabel ?? 'destination'}.`,
+          truckName: params.truckProfile?.name,
+          rigHeightInches: rigHeight,
+          lat: bridge.latitude,
+          lng: bridge.longitude,
+        });
+      }
+    }
+  }
 
   // If routing engine returned fewer than 3 alternatives on a multi-street trip, probe alternate corridor nudges
   const chordMiles = haversineMiles(params.origin, params.destination);
@@ -1150,19 +1313,25 @@ export async function calculateTruckRouteOptions(
       fetchOsrmRoutes({ ...params, stops: [nudgeB] }),
     ]);
     const primaryDist = candidates[0].distanceMiles;
-    const reasonable = [...altARoutes, ...altBRoutes].filter(
-      (rt) => rt.distanceMiles <= Math.max(primaryDist + 2.5, primaryDist * 1.75),
-    );
+    const reasonable = [...altARoutes, ...altBRoutes]
+      .map((rt) => annotateRouteClearance(rt, params))
+      .filter(
+        (rt) => rt.distanceMiles <= Math.max(primaryDist + 2.5, primaryDist * 1.75),
+      );
     candidates = dedupeCandidateRoutes([...candidates, ...reasonable]);
   }
 
   if (candidates.length === 0) {
-    const mockPrimary = buildMockRoute(params);
+    const mockPrimary = annotateRouteClearance(buildMockRoute(params), params);
     candidates = [mockPrimary];
+    engineUsed = 'MOCK';
   }
 
-  // Sort primarily so the direct/shortest-balanced route is Option 1 (no unwanted long detours by default)
+  // CRITICAL: Always sort CLEAR routes ahead of any route blocked by a low bridge!
   const sorted = [...candidates].sort((a, b) => {
+    const blockA = a.blockedByLowBridge ? 1 : 0;
+    const blockB = b.blockedByLowBridge ? 1 : 0;
+    if (blockA !== blockB) return blockA - blockB;
     const scoreA = a.distanceMiles * 1.0 + a.durationMinutes * 0.55;
     const scoreB = b.distanceMiles * 1.0 + b.durationMinutes * 0.55;
     return scoreA - scoreB;
@@ -1194,12 +1363,30 @@ export async function calculateTruckRouteOptions(
   const fastestMins = Math.min(...top3.map((r) => r.durationMinutes));
   const shortestMiles = Math.min(...top3.map((r) => r.distanceMiles));
 
+  logDiagnostic({
+    severity: top3[0].blockedByLowBridge ? 'CRITICAL' : 'INFO',
+    category: 'ROUTING',
+    event: 'ROUTE_OPTIONS_CALCULATED',
+    message: `Calculated ${top3.length} option(s) via ${engineUsed}${params.destinationLabel ? ` to ${params.destinationLabel}` : ''}. Best: ${top3[0].distanceMiles.toFixed(1)} mi / ${top3[0].durationMinutes} min${top3[0].blockedByLowBridge ? ` [BLOCKED ${top3[0].blockingBridgeLabel}]` : ' [CLEAR]'}.`,
+    truckName: params.truckProfile?.name,
+    rigHeightInches: rigHeight,
+    lat: params.origin.latitude,
+    lng: params.origin.longitude,
+    meta: {
+      engine: engineUsed,
+      optionCount: top3.length,
+      bestClear: !top3[0].blockedByLowBridge,
+      blockingBridge: top3[0].blockingBridgeLabel ?? null,
+    },
+  });
+
   return top3.map((route, idx) => {
     const turns = getRouteTurnCount(route);
     const isShortest = route.distanceMiles === shortestMiles;
     const isFastest = route.durationMinutes === fastestMins;
-    const title =
-      isShortest && isFastest
+    const title = route.blockedByLowBridge
+      ? `BLOCKED · Low Bridge ${route.blockingBridgeLabel ?? ''}`.trim()
+      : isShortest && isFastest
         ? 'Shortest & Fastest'
         : isShortest
           ? 'Shortest Direct'
@@ -1210,8 +1397,10 @@ export async function calculateTruckRouteOptions(
               : 'Alternate';
     return {
       id: `route-opt-${idx + 1}`,
-      label: `Option ${idx + 1} · ${title}`,
-      summaryTag: `${turns} ${turns === 1 ? 'turn' : 'turns'} · ${route.durationMinutes} min · ${route.distanceMiles.toFixed(1)} mi`,
+      label: route.blockedByLowBridge
+        ? `Option ${idx + 1} · 🚫 ${title}`
+        : `Option ${idx + 1} · ${title}`,
+      summaryTag: `${route.blockedByLowBridge ? 'LOW BRIDGE · ' : ''}${turns} ${turns === 1 ? 'turn' : 'turns'} · ${route.durationMinutes} min · ${route.distanceMiles.toFixed(1)} mi`,
       route,
     };
   });
@@ -1220,22 +1409,6 @@ export async function calculateTruckRouteOptions(
 export async function calculateTruckRoute(
   params: CalculateTruckRouteParams,
 ): Promise<TruckRouteResult> {
-  const apiKey = getEffectiveHereApiKey();
-  if (apiKey) {
-    const [shortRoutes, fastRoutes] = await Promise.all([
-      fetchHereRoutes(params, 'short', 0),
-      fetchHereRoutes(params, 'fast', 1),
-    ]);
-    const pool = [...shortRoutes, ...fastRoutes];
-    if (pool.length > 0) {
-      pool.sort(
-        (a, b) =>
-          a.distanceMiles * 1.0 + a.durationMinutes * 0.55 -
-          (b.distanceMiles * 1.0 + b.durationMinutes * 0.55),
-      );
-      return pool[0];
-    }
-  }
-
-  return (await fetchOsrmRoute(params)) ?? buildMockRoute(params);
+  const options = await calculateTruckRouteOptions(params);
+  return options[0]?.route ?? annotateRouteClearance(buildMockRoute(params), params);
 }

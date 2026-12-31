@@ -25,6 +25,7 @@ import {
 } from '../store/useSubscriptionStore';
 import { AppTheme } from '../theme/theme';
 import DriverPage from './DriverPage';
+import DiagnosticsLogsModal from './DiagnosticsLogsModal';
 
 interface AdminSettingsModalProps {
   visible: boolean;
@@ -78,6 +79,7 @@ export default function AdminSettingsModal({
   const [newPassInput, setNewPassInput] = useState('');
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [pendingSync, setPendingSync] = useState(0);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   const isAdmin = session?.mode === 'ADMIN';
   const isTempSession = session?.mode === 'ADMIN' && Boolean(session.isTempAdmin);
@@ -210,7 +212,32 @@ export default function AdminSettingsModal({
             </View>
           ) : (
             <>
-              {/* Active Plan Tier Switcher (Free + Both Paid Options) */}
+              {/* Error & Trip Diagnostics */}
+              <View
+                style={[
+                  styles.card,
+                  { backgroundColor: theme.surface, borderColor: theme.primary },
+                ]}
+              >
+                <Text style={[styles.eyebrow, { color: theme.primary }]}>
+                  ERROR & TRIP DIAGNOSTICS
+                </Text>
+                <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>
+                  Inspect routing engine decisions, low-bridge detours, API fallbacks, trips, and runtime errors.
+                </Text>
+                <Pressable
+                  onPress={() => setShowDiagnostics(true)}
+                  style={[
+                    styles.primaryBtn,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Text style={{ color: theme.primaryText, fontSize: 14, fontWeight: '800' }}>
+                    Open Error & Trip Logs
+                  </Text>
+                </Pressable>
+              </View>
+
               <View
                 style={[
                   styles.card,
@@ -534,6 +561,11 @@ export default function AdminSettingsModal({
           )}
         </ScrollView>
       </DriverPage>
+      <DiagnosticsLogsModal
+        visible={showDiagnostics}
+        theme={theme}
+        onClose={() => setShowDiagnostics(false)}
+      />
     </Modal>
   );
 }

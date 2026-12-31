@@ -34,6 +34,7 @@ import {
   getDistanceUnitLabel,
 } from '../services/unitService';
 import { useAppStore } from '../store/useAppStore';
+import { useSafetyStore } from '../store/useSafetyStore';
 import {
   getEffectiveCompanyGovernorMph,
   getEffectiveCompanySpeedOffsetMph,
@@ -96,6 +97,8 @@ export default function DestinationSearchModal({
   const activeProfile = profiles.find((p) => p.id === activeProfileId) ?? profiles[0] ?? null;
   const recentDestinations = useAppStore((s) => s.recentDestinations);
   const routeStops = useAppStore((s) => s.routeStops);
+  const offlineZones = useAppStore((s) => s.offlineZones);
+  const safetySegments = useSafetyStore((s) => s.segments);
   const setRouteStops = useAppStore((s) => s.setRouteStops);
   const unitMode = useAppStore((s) => s.unitMode);
   const themeMode = useAppStore((s) => s.themeMode);
@@ -571,6 +574,7 @@ export default function DestinationSearchModal({
     lastPreviewKeyRef.current = previewKey;
     lastPreviewOriginRef.current = searchOrigin;
 
+    const offlineSigns = offlineZones.flatMap((z) => z.signs ?? []);
     let cancelled = false;
     setLoadingPreview(true);
     void calculateTruckRouteOptions({
@@ -579,6 +583,8 @@ export default function DestinationSearchModal({
       destinationLabel: plannedDest.label,
       stops: effectiveStops,
       truckProfile: activeProfile,
+      roadSigns: offlineSigns,
+      safetySegments: Object.values(safetySegments),
     })
       .then((opts) => {
         if (!cancelled) {
