@@ -34,6 +34,18 @@ interface DiagnosticsState {
   exportReportText: () => string;
 }
 
+let remoteDiagnosticSink: ((entry: DiagnosticLogEntry) => void) | null = null;
+
+/**
+ * Registers an optional cloud sync callback (Firestore) so CRITICAL/ERROR/BRIDGE/ROUTING
+ * events can be uploaded for continuous learning across every device.
+ */
+export function setDiagnosticRemoteSink(
+  sink: ((entry: DiagnosticLogEntry) => void) | null,
+): void {
+  remoteDiagnosticSink = sink;
+}
+
 export const useDiagnosticsStore = create<DiagnosticsState>()(
   persist(
     (set, get) => ({
@@ -47,6 +59,19 @@ export const useDiagnosticsStore = create<DiagnosticsState>()(
         set((state) => ({
           logs: [record, ...state.logs].slice(0, MAX_LOG_ENTRIES),
         }));
+        if (
+          remoteDiagnosticSink &&
+          (record.severity === 'CRITICAL' ||
+            record.severity === 'ERROR' ||
+            record.category === 'BRIDGE' ||
+            record.category === 'ROUTING')
+        ) {
+          try {
+            remoteDiagnosticSink(record);
+          } catch {
+            // Ignore sink errors
+          }
+        }
       },
       clearLogs: () => set({ logs: [] }),
       exportReportText: () => {

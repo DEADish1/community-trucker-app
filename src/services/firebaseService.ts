@@ -22,6 +22,8 @@ import {
   RoadHazard,
   RoadSafetySegment,
 } from '../types/models';
+import { CommunityBridgeRecord } from '../store/useCommunityBridgeStore';
+import { DiagnosticLogEntry } from '../store/useDiagnosticsStore';
 import { getEffectiveFirebaseConfig } from './configService';
 
 export function isFirebaseConfigured(): boolean {
@@ -77,7 +79,9 @@ type PendingSyncOp =
     }
   | { kind: 'SAFETY'; payload: RoadSafetySegment }
   | { kind: 'REVIEW'; payload: CommunityReview }
-  | { kind: 'FEEDBACK'; payload: AppFeedback };
+  | { kind: 'FEEDBACK'; payload: AppFeedback }
+  | { kind: 'BRIDGE'; payload: CommunityBridgeRecord }
+  | { kind: 'DIAGNOSTIC'; payload: DiagnosticLogEntry };
 
 const SYNC_STORAGE_KEY = 'community-pending-sync-queue';
 const pendingSyncQueue: PendingSyncOp[] = [];
@@ -112,6 +116,8 @@ export interface PendingSyncBreakdown {
   safety: number;
   reviews: number;
   feedback: number;
+  bridges: number;
+  diagnostics: number;
 }
 
 export function getPendingSyncCount(): number {
@@ -124,14 +130,18 @@ export function getPendingSyncBreakdown(): PendingSyncBreakdown {
   let safety = 0;
   let reviews = 0;
   let feedback = 0;
+  let bridges = 0;
+  let diagnostics = 0;
   for (const op of pendingSyncQueue) {
     if (op.kind === 'HAZARD') hazards++;
     else if (op.kind === 'FUEL') fuel++;
     else if (op.kind === 'SAFETY') safety++;
     else if (op.kind === 'REVIEW') reviews++;
     else if (op.kind === 'FEEDBACK') feedback++;
+    else if (op.kind === 'BRIDGE') bridges++;
+    else if (op.kind === 'DIAGNOSTIC') diagnostics++;
   }
-  return { total: pendingSyncQueue.length, hazards, fuel, safety, reviews, feedback };
+  return { total: pendingSyncQueue.length, hazards, fuel, safety, reviews, feedback, bridges, diagnostics };
 }
 
 export function resetSyncQueue(): void {
@@ -157,6 +167,12 @@ export async function flushPendingSync(): Promise<number> {
         await setDoc(doc(clients.db, 'reviews', next.payload.id), next.payload);
       } else if (next.kind === 'FEEDBACK') {
         await setDoc(doc(clients.db, 'appFeedback', next.payload.id), next.payload);
+      } else if (next.kind === 'BRIDGE') {
+        await setDoc(doc(clients.db, 'communityBridges', next.payload.id), next.payload, {
+          merge: true,
+        });
+      } else if (next.kind === 'DIAGNOSTIC') {
+        await setDoc(doc(clients.db, 'diagnostics', next.payload.id), next.payload);
       } else {
         await setDoc(
           doc(clients.db, 'safetySegments', next.payload.segmentId),
@@ -304,4 +320,61 @@ export function subscribeSafetySegments(
     });
     onUpdate(map);
   });
+}
+
+/**
+ * Persists a driver-marked low bridge or weight-limit sign to Firestore so it
+ * appears on every device's map and routing engine. Queues offline when unconfigured.
+ */
+export async function persistCommunityBridge(
+  bridge: CommunityBridgeRecord,
+): Promise<void> {
+  const clients = getClients();
+  if (!clients) {
+    enqueueOp({ kind: 'BRIDGE', payload: bridge });
+    return;
+  }
+  try {
+    await setDoc(doc(clients.db, 'communityBridges', bridge.id), bridge, {
+      merge: true,
+    });
+  } catch {
+    enqueueOp({ kind: 'BRIDGE', payload: bridge });
+  }
+}
+
+/**
+ * Real-time subscription to shared community bridges & weight-limit signs across all devices.
+ */
+export function subscribeCommunityBridges(
+  onUpdate: (bridges: CommunityBridgeRecord[]) => void,
+): () => void {
+  const clients = getClients();
+  if (!clients) return () => {};
+  return onSnapshot(collection(clients.db, 'communityBridges'), (snap) => {
+    const list: CommunityBridgeRecord[] = [];
+    snap.forEach((d) => {
+      list.push(d.data() as CommunityBridgeRecord);
+    });
+    onUpdate(list);
+  });
+}
+
+/**
+ * Persists a structured error, routing, or trip learning event to Firestore
+ * for fleet-wide continuous improvement and diagnostics.
+ */
+export async function persistDiagnosticEvent(
+  entry: DiagnosticLogEntry,
+): Promise<void> {
+  const clients = getClients();
+  if (!clients) {
+    enqueueOp({ kind: 'DIAGNOSTIC', payload: entry });
+    return;
+  }
+  try {
+    await setDoc(doc(clients.db, 'diagnostics', entry.id), entry);
+  } catch {
+    enqueueOp({ kind: 'DIAGNOSTIC', payload: entry });
+  }
 }

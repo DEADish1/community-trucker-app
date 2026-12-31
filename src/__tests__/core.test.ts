@@ -67,6 +67,7 @@ import {
   useAppStore,
 } from '../store/useAppStore';
 import { useDiagnosticsStore } from '../store/useDiagnosticsStore';
+import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
 import {
   INITIAL_TEMP_ADMIN,
   SEED_ADMIN_CREDENTIALS,
@@ -1813,4 +1814,18 @@ test('low-bridge detour generator and diagnostics store record & export safety e
   assert.ok(report.includes('LOW_BRIDGE_NO_BYPASS_FOUND'));
   assert.ok(report.includes('Hino Box'));
   assert.ok(report.includes(`13'1"`));
+
+  // Shared community bridge store increments confirmations & merges synced updates across devices
+  const marked = useCommunityBridgeStore.getState().upsertBridge({
+    kind: 'LOW_CLEARANCE',
+    label: `11'4"`,
+    heightInches: 136,
+    latitude: 42.31,
+    longitude: -72.52,
+    reportedBy: 'Hino Box',
+  });
+  assert.equal(marked.confirmedCount, 1);
+  const confirmed = useCommunityBridgeStore.getState().confirmBridge(marked.id);
+  assert.equal(confirmed?.confirmedCount, 2);
+  assert.ok(useCommunityBridgeStore.getState().getAllBridgeSigns().some((s) => s.id === marked.id));
 });

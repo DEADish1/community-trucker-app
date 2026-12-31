@@ -34,6 +34,7 @@ import {
   getDistanceUnitLabel,
 } from '../services/unitService';
 import { useAppStore } from '../store/useAppStore';
+import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
 import { useSafetyStore } from '../store/useSafetyStore';
 import {
   getEffectiveCompanyGovernorMph,
@@ -98,6 +99,7 @@ export default function DestinationSearchModal({
   const recentDestinations = useAppStore((s) => s.recentDestinations);
   const routeStops = useAppStore((s) => s.routeStops);
   const offlineZones = useAppStore((s) => s.offlineZones);
+  const communityBridges = useCommunityBridgeStore((s) => s.bridges);
   const safetySegments = useSafetyStore((s) => s.segments);
   const setRouteStops = useAppStore((s) => s.setRouteStops);
   const unitMode = useAppStore((s) => s.unitMode);
@@ -574,7 +576,10 @@ export default function DestinationSearchModal({
     lastPreviewKeyRef.current = previewKey;
     lastPreviewOriginRef.current = searchOrigin;
 
-    const offlineSigns = offlineZones.flatMap((z) => z.signs ?? []);
+    const offlineSigns = [
+      ...offlineZones.flatMap((z) => z.signs ?? []),
+      ...Object.values(communityBridges),
+    ];
     let cancelled = false;
     setLoadingPreview(true);
     void calculateTruckRouteOptions({

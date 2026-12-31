@@ -34,8 +34,11 @@ import {
   getPendingSyncCount,
   isFirebaseConfigured,
   loadPendingSyncQueue,
+  persistCommunityBridge,
+  persistDiagnosticEvent,
   persistHazard,
   persistSafetySegment,
+  subscribeCommunityBridges,
   subscribeHazards,
   subscribeReviews,
   subscribeSafetySegments,
@@ -74,7 +77,8 @@ import {
 import { useHazardStore } from '../store/useHazardStore';
 import { getReviewSummary, useReviewStore } from '../store/useReviewStore';
 import { useSafetyStore } from '../store/useSafetyStore';
-import { logDiagnostic } from '../store/useDiagnosticsStore';
+import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
+import { logDiagnostic, setDiagnosticRemoteSink } from '../store/useDiagnosticsStore';
 import {
   hasFeatureAccess,
   PaidFeatureKey,
@@ -277,16 +281,22 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   destinationRef.current = destination;
   const segmentsRef = useRef(segments);
   segmentsRef.current = segments;
+  const communityBridges = useCommunityBridgeStore((s) => s.bridges);
   const roadSignsRef = useRef(roadSigns);
   roadSignsRef.current = roadSigns;
   const offlineZonesRef = useRef(offlineZones);
   offlineZonesRef.current = offlineZones;
+  const communityBridgesRef = useRef(communityBridges);
+  communityBridgesRef.current = communityBridges;
   const getAllKnownSigns = () => {
     const byId = new Map<string, RoadSign>();
     for (const z of offlineZonesRef.current) {
       for (const s of z.signs ?? []) byId.set(s.id, s);
     }
     for (const s of roadSignsRef.current) byId.set(s.id, s);
+    for (const s of Object.values(communityBridgesRef.current)) {
+      byId.set(s.id, s);
+    }
     return Array.from(byId.values());
   };
   const voiceAlertsEnabledRef = useRef(voiceAlertsEnabled);
@@ -451,17 +461,25 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     currentLocation.longitude,
   ]);
 
-  // Subscribe to Firestore real-time updates when configured
+  // Subscribe to Firestore real-time updates (hazards, road conditions, reviews, shared bridges)
   useEffect(() => {
+    setDiagnosticRemoteSink((entry) => {
+      void persistDiagnosticEvent(entry);
+    });
     const unsubHazards = subscribeHazards(setHazards);
     const unsubSafety = subscribeSafetySegments((incoming) => {
       if (Object.keys(incoming).length > 0) setSegments(incoming);
     });
     const unsubReviews = subscribeReviews(useReviewStore.getState().setReviews);
+    const unsubBridges = subscribeCommunityBridges((list) => {
+      useCommunityBridgeStore.getState().mergeSyncedBridges(list);
+    });
     return () => {
+      setDiagnosticRemoteSink(null);
       unsubHazards();
       unsubSafety();
       unsubReviews();
+      unsubBridges();
     };
   }, [setHazards, setSegments]);
 
@@ -933,6 +951,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   const mergedSigns = useMemo(() => {
     const byId = new Map<string, RoadSign>();
     for (const s of offlineCorridor.signs) byId.set(s.id, s);
+    for (const s of Object.values(communityBridges)) byId.set(s.id, s);
     for (const s of roadSigns) byId.set(s.id, s);
     for (const seg of Object.values(segments)) {
       if (typeof seg.reportedMaxHeightInches === 'number' && seg.coordinates.length > 0) {
@@ -950,7 +969,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       }
     }
     return Array.from(byId.values());
-  }, [offlineCorridor.signs, roadSigns, segments, currentLocation]);
+  }, [offlineCorridor.signs, communityBridges, roadSigns, segments, currentLocation]);
 
   // A route estimate, the zone center and nearby signs can all be on a
   // different road. Only present an explicit current-road value as the limit.
@@ -2080,6 +2099,16 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
         theme={theme}
         onSelectHazard={(type) => {
           const hazard = addHazard(type, currentLocation.latitude, currentLocation.longitude);
+          logDiagnostic({
+            severity: 'INFO',
+            category: 'TRIP',
+            event: 'HAZARD_REPORTED',
+            message: `Driver reported ${type.replace(/_/g, ' ').toLowerCase()} — queued for all devices.`,
+            truckName: activeProfile?.name,
+            rigHeightInches: activeProfile?.heightInches,
+            lat: currentLocation.latitude,
+            lng: currentLocation.longitude,
+          });
           speakAlert(`Reported ${type.replace(/_/g, ' ').toLowerCase()}`, voiceAlertsEnabled);
           void persistHazard(hazard).then(() => {
             setPendingSyncCount(getPendingSyncCount());
@@ -2212,6 +2241,44 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
         }}
         onReportBadRoad={(input) => {
           const seg = reportBadRoad(input);
+          if (
+            typeof seg.reportedMaxHeightInches === 'number' &&
+            seg.coordinates.length > 0
+          ) {
+            const mid = seg.coordinates[Math.floor(seg.coordinates.length / 2)];
+            const bridgeRec = useCommunityBridgeStore.getState().upsertBridge({
+              id: `cb-seg-${seg.segmentId}`,
+              kind: 'LOW_CLEARANCE',
+              label: formatInchesToFeetInches(seg.reportedMaxHeightInches),
+              heightInches: seg.reportedMaxHeightInches,
+              latitude: mid.latitude,
+              longitude: mid.longitude,
+              roadName: seg.roadName,
+              reportedBy: activeProfile?.name ?? 'Driver',
+            });
+            void persistCommunityBridge(bridgeRec);
+            logDiagnostic({
+              severity: 'WARN',
+              category: 'BRIDGE',
+              event: 'BRIDGE_MARKED_BY_DRIVER',
+              message: `Driver marked ${bridgeRec.label} bridge on ${seg.roadName} — synced to map & routing for all devices.`,
+              truckName: activeProfile?.name,
+              rigHeightInches: activeProfile?.heightInches,
+              lat: mid.latitude,
+              lng: mid.longitude,
+            });
+          } else {
+            logDiagnostic({
+              severity: 'INFO',
+              category: 'TRIP',
+              event: 'ROAD_CONDITION_REPORTED',
+              message: `Driver flagged road condition on ${seg.roadName} (score ${seg.safetyScore}) — queued for all devices.`,
+              truckName: activeProfile?.name,
+              rigHeightInches: activeProfile?.heightInches,
+              lat: currentLocation.latitude,
+              lng: currentLocation.longitude,
+            });
+          }
           speakAlert(`Reported bad truck road: ${seg.roadName}`, voiceAlertsEnabled);
           void persistSafetySegment(seg).then(() => {
             setPendingSyncCount(getPendingSyncCount());
