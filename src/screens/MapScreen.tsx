@@ -222,6 +222,12 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   const storedLastGps = useAppStore.getState().lastGpsLocation;
   const [currentLocation, setCurrentLocation] = useState(storedLastGps);
   const [currentSpeedMph, setCurrentSpeedMph] = useState(0);
+  const [gpsSignalDegraded, setGpsSignalDegraded] = useState(false);
+  const lastGoodGpsFixAtRef = useRef<number>(Date.now());
+  const lastGoodSpeedMphRef = useRef<number>(0);
+  const lastGoodHeadingRef = useRef<number>(0);
+  const gpsDegradedLoggedRef = useRef<boolean>(false);
+  const gpsLowAccLogAtRef = useRef<number>(0);
   const [heading, setHeading] = useState(0);
   const [centerCoord, setCenterCoord] = useState(storedLastGps);
   const [showLayersMenu, setShowLayersMenu] = useState(false);
@@ -540,6 +546,28 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
           },
           (loc) => {
             if (!active) return;
+            const fixNow = Date.now();
+            const accuracyM = typeof loc.coords.accuracy === 'number' ? loc.coords.accuracy : null;
+            const fixAgeMs = fixNow - lastGoodGpsFixAtRef.current;
+
+            // Reject noisy low-accuracy spikes while we already have a recent good GPS lock
+            if (accuracyM !== null && accuracyM > 80 && fixAgeMs < 15_000) {
+              if (fixNow - gpsLowAccLogAtRef.current > 20_000) {
+                gpsLowAccLogAtRef.current = fixNow;
+                logDiagnostic({
+                  severity: 'WARN',
+                  category: 'GPS',
+                  event: 'GPS_LOW_ACCURACY_IGNORED',
+                  message: `Ignored noisy GPS fix (±${Math.round(accuracyM)} m) — holding last lock / downloaded map.`,
+                  lat: loc.coords.latitude,
+                  lng: loc.coords.longitude,
+                  meta: { accuracyMeters: Math.round(accuracyM) },
+                });
+              }
+              setGpsSignalDegraded(true);
+              return;
+            }
+
             const coords = {
               latitude: loc.coords.latitude,
               longitude: loc.coords.longitude,
@@ -547,14 +575,34 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
             const prevGps = prevGpsCoordRef.current;
             const movedMiles = haversineMiles(prevGps, coords);
             const parsedMph = parseGpsSpeedMph(loc.coords.speed);
+
+            // Clear weak-GPS state & log recovery when accurate lock returns
+            if (gpsDegradedLoggedRef.current) {
+              gpsDegradedLoggedRef.current = false;
+              logDiagnostic({
+                severity: 'INFO',
+                category: 'GPS',
+                event: 'GPS_SIGNAL_RESTORED',
+                message: `GPS lock restored (±${accuracyM !== null ? Math.round(accuracyM) : '?'} m).`,
+                lat: coords.latitude,
+                lng: coords.longitude,
+              });
+            }
+            setGpsSignalDegraded(false);
+            lastGoodGpsFixAtRef.current = fixNow;
+            lastGoodSpeedMphRef.current = parsedMph;
+
             setCurrentLocation(coords);
             setLastGpsLocation(coords);
             setCurrentSpeedMph(parsedMph);
 
             if (typeof loc.coords.heading === 'number' && loc.coords.heading >= 0) {
               setHeading(loc.coords.heading);
+              lastGoodHeadingRef.current = loc.coords.heading;
             } else if (movedMiles >= 0.0018) {
-              setHeading(computeBearingDegrees(prevGps, coords));
+              const brg = computeBearingDegrees(prevGps, coords);
+              setHeading(brg);
+              lastGoodHeadingRef.current = brg;
             }
             if (movedMiles >= 0.0008) {
               prevGpsCoordRef.current = coords;
@@ -586,6 +634,63 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       active = false;
       sub?.remove();
     };
+  }, []);
+
+  // Dead-reckoning & offline-map watchdog: when GPS stalls briefly while moving,
+  // smoothly glide along the route/heading instead of stopping and violently jumping forward.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const staleMs = Date.now() - lastGoodGpsFixAtRef.current;
+      const movingFast = lastGoodSpeedMphRef.current >= 10;
+      const hasRoute = Boolean(destinationRef.current) || routePolylineRef.current.length >= 2;
+      if (!hasRoute && !movingFast) return;
+
+      if (staleMs > 3000) {
+        setGpsSignalDegraded(true);
+        if (!gpsDegradedLoggedRef.current && staleMs > 5000) {
+          gpsDegradedLoggedRef.current = true;
+          const offlineMatch = offlineZonesRef.current.find(
+            (z) => haversineMiles(prevGpsCoordRef.current, z.center) <= z.radiusMiles,
+          );
+          logDiagnostic({
+            severity: 'WARN',
+            category: 'GPS',
+            event: 'GPS_SIGNAL_LOST',
+            message: offlineMatch
+              ? `GPS stalled ${(staleMs / 1000).toFixed(0)}s — falling back to downloaded map "${offlineMatch.name}" & dead-reckoning.`
+              : `GPS stalled ${(staleMs / 1000).toFixed(0)}s — dead-reckoning along route until lock returns.`,
+            lat: prevGpsCoordRef.current.latitude,
+            lng: prevGpsCoordRef.current.longitude,
+            meta: {
+              offlineZone: offlineMatch?.name ?? null,
+              lastSpeedMph: lastGoodSpeedMphRef.current,
+            },
+          });
+        }
+      }
+
+      // Project smoothly forward up to 18s after last real GPS fix while cruising
+      if (movingFast && staleMs >= 2500 && staleMs <= 18_000) {
+        const dtHours = 1.0 / 3600;
+        const stepMiles = lastGoodSpeedMphRef.current * dtHours;
+        const cur = prevGpsCoordRef.current;
+        const activeLine = routePolylineRef.current;
+        const snapped =
+          activeLine.length >= 2 ? snapLocationToRoute(cur, activeLine, 0.09) : null;
+        const moveBearingDeg = snapped ? snapped.roadBearingDeg : lastGoodHeadingRef.current;
+        const rad = (moveBearingDeg * Math.PI) / 180;
+        const dLat = (stepMiles * Math.cos(rad)) / 69.0;
+        const cosLat = Math.max(0.2, Math.cos((cur.latitude * Math.PI) / 180));
+        const dLng = (stepMiles * Math.sin(rad)) / (69.172 * cosLat);
+        const projected = { latitude: cur.latitude + dLat, longitude: cur.longitude + dLng };
+        prevGpsCoordRef.current = projected;
+        setCurrentLocation(projected);
+        if (snapped) {
+          setHeading(snapped.roadBearingDeg);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(timer);
   }, []);
 
   // Automatically enable Follow Mode & keep screen awake while actively navigating a destination
@@ -918,6 +1023,13 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     () => getOfflineCorridorData(currentLocation, offlineZones),
     [currentLocation, offlineZones],
   );
+  const matchedOfflineZone = useMemo(
+    () =>
+      offlineZones.find(
+        (z) => haversineMiles(currentLocation, z.center) <= z.radiusMiles,
+      ) ?? null,
+    [currentLocation, offlineZones],
+  );
 
   const visibleHazards = useMemo(() => {
     const now = Date.now();
@@ -1092,6 +1204,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   const alerts =
     arrivalPromptTarget ||
     (loadingZonePrompt && !showLoadingZoneModal) ||
+    gpsSignalDegraded ||
     (isRerouting && destination) ||
     activeClearanceAlert ||
     lowHos ||
@@ -1497,6 +1610,23 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
                             {loadingZonePrompt.existing ? 'Done' : 'No, Skip'}
                           </Text>
                         </Pressable>
+                      </View>
+                    </View>
+                  )}
+
+                  {gpsSignalDegraded && (
+                    <View
+                      style={[
+                        styles.clearanceBanner,
+                        { backgroundColor: '#78350F', borderColor: '#FFBF32', borderWidth: 1 },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.clearanceText, { color: '#FEF3C7' }]}>
+                          {matchedOfflineZone
+                            ? `📡 Weak GPS · Using downloaded map (${matchedOfflineZone.name})`
+                            : '📡 Weak GPS · Dead-reckoning along route'}
+                        </Text>
                       </View>
                     </View>
                   )}
