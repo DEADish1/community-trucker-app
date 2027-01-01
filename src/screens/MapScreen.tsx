@@ -847,6 +847,28 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       : null;
   const activeTargetLabel = activeNextStop ? activeNextStop.label : (destination?.label ?? null);
 
+  // Automatically clear arrival & dock prompts whenever the user inputs a new destination or advances to a new stop
+  const prevTargetKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const nextKey = destination?.label ? `${destination.label}|${activeTargetId ?? ''}` : null;
+    if (nextKey && prevTargetKeyRef.current !== nextKey) {
+      setArrivalPromptTarget(null);
+      setDismissedArrivalId(null);
+      setLoadingZonePrompt(null);
+      setShowLoadingZoneModal(false);
+    }
+    prevTargetKeyRef.current = nextKey;
+  }, [destination?.label, activeTargetId]);
+
+  // Optional dock prompt auto-clears after 45s if the driver ignores it
+  useEffect(() => {
+    if (!loadingZonePrompt || showLoadingZoneModal) return;
+    const timer = setTimeout(() => {
+      setLoadingZonePrompt(null);
+    }, 45_000);
+    return () => clearTimeout(timer);
+  }, [loadingZonePrompt, showLoadingZoneModal]);
+
   useEffect(() => {
     if (!destination || !activeTargetId || !activeTargetLabel) {
       setArrivalPromptTarget(null);
@@ -863,8 +885,14 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
         label: activeTargetLabel,
         isFinal: !activeNextStop,
       });
-    } else if (distMiles > 0.35 && dismissedArrivalId === activeTargetId) {
-      setDismissedArrivalId(null);
+    } else if (distMiles > 0.35) {
+      setArrivalPromptTarget(null);
+      if (dismissedArrivalId === activeTargetId) {
+        setDismissedArrivalId(null);
+      }
+      if (!showLoadingZoneModal) {
+        setLoadingZonePrompt(null);
+      }
     }
   }, [
     currentLocation,
@@ -873,6 +901,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     activeTargetId,
     activeTargetLabel,
     dismissedArrivalId,
+    showLoadingZoneModal,
   ]);
 
   const showFuel = activeLayers.includes('FUEL');
