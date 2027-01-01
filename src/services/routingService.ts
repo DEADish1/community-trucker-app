@@ -766,16 +766,22 @@ export function getLiveRouteProgress(
   nowMs = Date.now(),
   speedOffsetMph = 0,
   governedSpeedMph: number | null = null,
+  etaPaceFactor = 1.0,
 ): LiveRouteProgress | null {
+  const safePaceFactor =
+    Number.isFinite(etaPaceFactor) && etaPaceFactor > 0
+      ? Math.max(0.85, Math.min(1.45, etaPaceFactor))
+      : 1.0;
   if (!route) return null;
   if (route.polyline.length < 2) {
     const dist = Math.max(0, route.distanceMiles);
-    const mins = adjustDurationForSpeedPolicy({
+    const baseMins = adjustDurationForSpeedPolicy({
       distanceMiles: dist,
       baseDurationMinutes: Math.max(0, route.durationMinutes),
       speedOffsetMph,
       governedSpeedMph,
     });
+    const mins = Math.max(0, Math.round(baseMins * safePaceFactor));
     return {
       remainingDistanceMiles: dist,
       remainingDurationMinutes: mins,
@@ -839,7 +845,7 @@ export function getLiveRouteProgress(
   const rawRemainingMins =
     remainingDistanceMiles <= 0.05
       ? 0
-      : (remainingDistanceMiles / Math.max(12, effectiveSpeedMph)) * 60;
+      : (remainingDistanceMiles / Math.max(12, effectiveSpeedMph)) * 60 * safePaceFactor;
   const remainingDurationMinutes = Math.max(0, Math.round(rawRemainingMins));
 
   return {

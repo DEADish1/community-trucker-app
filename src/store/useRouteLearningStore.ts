@@ -23,7 +23,39 @@ export interface RouteDeviationRecord {
   note?: string;
 }
 
+export interface EtaPaceSample {
+  id: string;
+  destinationLabel: string;
+  distanceMiles: number;
+  estimatedMinutes: number;
+  actualMinutes: number;
+  ratio: number; // actual / estimated (clamped 0.75..1.85)
+  truckName?: string;
+  recordedAt: number;
+}
+
 const MAX_DEVIATION_RECORDS = 400;
+const MAX_ETA_SAMPLES = 50;
+
+/**
+ * Computes a blended pace multiplier (actual / estimated) from recent valid drive samples.
+ * Returns 1.0 when uncalibrated; gently ramps up confidence over the first 5 drives.
+ */
+export function computeLearnedPaceFactor(samples: EtaPaceSample[]): number {
+  if (samples.length === 0) return 1.0;
+  let weightedSum = 0;
+  let totalWeight = 0;
+  // Most recent samples carry higher weight
+  samples.forEach((s, idx) => {
+    const recencyWeight = Math.max(0.35, 1 - idx * 0.04);
+    weightedSum += s.ratio * recencyWeight;
+    totalWeight += recencyWeight;
+  });
+  const avgRatio = totalWeight > 0 ? weightedSum / totalWeight : 1.0;
+  const confidence = Math.min(1, samples.length / 5);
+  const blended = 1.0 + (avgRatio - 1.0) * confidence;
+  return Math.round(Math.max(0.85, Math.min(1.45, blended)) * 100) / 100;
+}
 
 function makeSpotKey(lat: number, lng: number, destinationLabel: string): string {
   // ~0.07 mi grid cell so repeated deviations at the same turn increment hitCount
@@ -38,6 +70,7 @@ function makeSpotKey(lat: number, lng: number, destinationLabel: string): string
 
 interface RouteLearningState {
   deviations: Record<string, RouteDeviationRecord>;
+  etaSamples: EtaPaceSample[];
   recordDeviation: (input: {
     lat: number;
     lng: number;
@@ -48,6 +81,14 @@ interface RouteLearningState {
     rigHeightInches?: number;
     note?: string;
   }) => RouteDeviationRecord;
+  recordEtaSample: (input: {
+    destinationLabel: string;
+    distanceMiles: number;
+    estimatedMinutes: number;
+    actualMinutes: number;
+    truckName?: string;
+  }) => EtaPaceSample | null;
+  getLearnedPaceFactor: () => number;
   clearDeviations: () => void;
   exportDeviationsJson: () => string;
 }
@@ -56,6 +97,40 @@ export const useRouteLearningStore = create<RouteLearningState>()(
   persist(
     (set, get) => ({
       deviations: {},
+      etaSamples: [],
+      recordEtaSample: (input) => {
+        if (
+          !Number.isFinite(input.distanceMiles) ||
+          input.distanceMiles < 1.0 ||
+          !Number.isFinite(input.estimatedMinutes) ||
+          input.estimatedMinutes < 2 ||
+          !Number.isFinite(input.actualMinutes) ||
+          input.actualMinutes < 2
+        ) {
+          return null;
+        }
+        const rawRatio = input.actualMinutes / input.estimatedMinutes;
+        // Ignore wild outliers (e.g. driver forgot to end trip while parked overnight)
+        if (rawRatio < 0.7 || rawRatio > 2.2) {
+          return null;
+        }
+        const ratio = Math.round(Math.max(0.75, Math.min(1.85, rawRatio)) * 100) / 100;
+        const sample: EtaPaceSample = {
+          id: `eta-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          destinationLabel: input.destinationLabel,
+          distanceMiles: Math.round(input.distanceMiles * 10) / 10,
+          estimatedMinutes: Math.round(input.estimatedMinutes),
+          actualMinutes: Math.round(input.actualMinutes),
+          ratio,
+          truckName: input.truckName,
+          recordedAt: Date.now(),
+        };
+        set((state) => ({
+          etaSamples: [sample, ...(state.etaSamples ?? [])].slice(0, MAX_ETA_SAMPLES),
+        }));
+        return sample;
+      },
+      getLearnedPaceFactor: () => computeLearnedPaceFactor(get().etaSamples ?? []),
       recordDeviation: (input) => {
         const key = makeSpotKey(input.lat, input.lng, input.destinationLabel);
         const now = Date.now();
@@ -101,7 +176,10 @@ export const useRouteLearningStore = create<RouteLearningState>()(
     {
       name: 'community-route-learning-v1',
       storage: createJSONStorage(() => safeStorage),
-      partialize: (state) => ({ deviations: state.deviations }),
+      partialize: (state) => ({
+        deviations: state.deviations,
+        etaSamples: state.etaSamples ?? [],
+      }),
     },
   ),
 );

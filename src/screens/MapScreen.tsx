@@ -290,6 +290,17 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
   const segmentsRef = useRef(segments);
   segmentsRef.current = segments;
   const communityBridges = useCommunityBridgeStore((s) => s.bridges);
+  const etaSamples = useRouteLearningStore((s) => s.etaSamples);
+  const learnedEtaPaceFactor = useMemo(
+    () => useRouteLearningStore.getState().getLearnedPaceFactor(),
+    [etaSamples],
+  );
+  const tripStartRef = useRef<{
+    destLabel: string;
+    startedAtMs: number;
+    estimatedMinutes: number;
+    distanceMiles: number;
+  } | null>(null);
   const roadSignsRef = useRef(roadSigns);
   roadSignsRef.current = roadSigns;
   const offlineZonesRef = useRef(offlineZones);
@@ -865,6 +876,14 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
         lastRouteKeyRef.current = routeKey;
         lastDestinationKeyRef.current = destKey;
         routePolylineRef.current = res.polyline;
+        if (isFirstRouteForDest && destinationRef.current) {
+          tripStartRef.current = {
+            destLabel: destinationRef.current.label,
+            startedAtMs: Date.now(),
+            estimatedMinutes: res.durationMinutes,
+            distanceMiles: res.distanceMiles,
+          };
+        }
         setRouteResult(res);
         if (isFirstRouteForDest) {
           setFollowMode(true);
@@ -1114,6 +1133,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
             clockTickMs,
             activeCompanySpeedOffsetMph,
             activeCompanyGovernorMph,
+            learnedEtaPaceFactor,
           )
         : null,
     [
@@ -1124,6 +1144,7 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
       clockTickMs,
       activeCompanySpeedOffsetMph,
       activeCompanyGovernorMph,
+      learnedEtaPaceFactor,
     ],
   );
 
@@ -1494,6 +1515,37 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
                                 distanceMiles: finishedMiles,
                                 truckName,
                               });
+                              const started = tripStartRef.current;
+                              tripStartRef.current = null;
+                              if (started && started.destLabel === finishedLabel) {
+                                const actualMins = (Date.now() - started.startedAtMs) / 60_000;
+                                const sample = useRouteLearningStore.getState().recordEtaSample({
+                                  destinationLabel: finishedLabel,
+                                  distanceMiles: Math.max(started.distanceMiles, finishedMiles),
+                                  estimatedMinutes: started.estimatedMinutes,
+                                  actualMinutes: actualMins,
+                                  truckName,
+                                });
+                                if (sample) {
+                                  const nextFactor = useRouteLearningStore
+                                    .getState()
+                                    .getLearnedPaceFactor();
+                                  logDiagnostic({
+                                    severity: 'INFO',
+                                    category: 'TRIP',
+                                    event: 'ETA_CALIBRATED',
+                                    message: `Learned pace from drive to ${finishedLabel}: est ${sample.estimatedMinutes} min vs actual ${sample.actualMinutes} min (${sample.ratio.toFixed(2)}x). New ETA factor: ${nextFactor.toFixed(2)}x.`,
+                                    truckName,
+                                    rigHeightInches: activeProfile?.heightInches,
+                                    meta: {
+                                      estimatedMinutes: sample.estimatedMinutes,
+                                      actualMinutes: sample.actualMinutes,
+                                      sampleRatio: sample.ratio,
+                                      paceFactor: nextFactor,
+                                    },
+                                  });
+                                }
+                              }
                             }
                             if (!isFuelOrFoodStop) {
                               const existingDock =

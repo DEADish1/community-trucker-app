@@ -35,6 +35,10 @@ import {
 } from '../services/unitService';
 import { useAppStore } from '../store/useAppStore';
 import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
+import {
+  computeLearnedPaceFactor,
+  useRouteLearningStore,
+} from '../store/useRouteLearningStore';
 import { useSafetyStore } from '../store/useSafetyStore';
 import {
   getEffectiveCompanyGovernorMph,
@@ -100,6 +104,7 @@ export default function DestinationSearchModal({
   const routeStops = useAppStore((s) => s.routeStops);
   const offlineZones = useAppStore((s) => s.offlineZones);
   const communityBridges = useCommunityBridgeStore((s) => s.bridges);
+  const etaSamples = useRouteLearningStore((s) => s.etaSamples);
   const safetySegments = useSafetyStore((s) => s.segments);
   const setRouteStops = useAppStore((s) => s.setRouteStops);
   const unitMode = useAppStore((s) => s.unitMode);
@@ -593,9 +598,27 @@ export default function DestinationSearchModal({
     })
       .then((opts) => {
         if (!cancelled) {
-          setRouteOptions(opts);
+          const pace = computeLearnedPaceFactor(etaSamples ?? []);
+          const tunedOpts =
+            Math.abs(pace - 1.0) >= 0.02
+              ? opts.map((opt) => {
+                  const tunedMins = Math.max(1, Math.round(opt.route.durationMinutes * pace));
+                  return {
+                    ...opt,
+                    summaryTag: opt.summaryTag.replace(
+                      `${opt.route.durationMinutes} min`,
+                      `${tunedMins} min`,
+                    ),
+                    route: {
+                      ...opt.route,
+                      durationMinutes: tunedMins,
+                    },
+                  };
+                })
+              : opts;
+          setRouteOptions(tunedOpts);
           setSelectedOptionId((prev) =>
-            opts.some((o) => o.id === prev) ? prev : (opts[0]?.id ?? ''),
+            tunedOpts.some((o) => o.id === prev) ? prev : (tunedOpts[0]?.id ?? ''),
           );
         }
       })

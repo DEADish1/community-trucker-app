@@ -68,7 +68,10 @@ import {
 } from '../store/useAppStore';
 import { useDiagnosticsStore } from '../store/useDiagnosticsStore';
 import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
-import { useRouteLearningStore } from '../store/useRouteLearningStore';
+import {
+  computeLearnedPaceFactor,
+  useRouteLearningStore,
+} from '../store/useRouteLearningStore';
 import {
   INITIAL_TEMP_ADMIN,
   SEED_ADMIN_CREDENTIALS,
@@ -1853,4 +1856,68 @@ test('low-bridge detour generator and diagnostics store record & export safety e
   assert.equal(d1.id, d2.id);
   assert.equal(d2.hitCount, 2);
   assert.ok(useRouteLearningStore.getState().exportDeviationsJson().includes('CORRIDOR_DETOUR'));
+
+  // ETA pace learning uses valid completed drives, rejects overnight outliers, and tunes ETA
+  const store = useRouteLearningStore.getState();
+  assert.equal(computeLearnedPaceFactor([]), 1.0);
+  // Overnight outlier ignored
+  assert.equal(
+    store.recordEtaSample({
+      destinationLabel: 'Overnight Yard',
+      distanceMiles: 20,
+      estimatedMinutes: 30,
+      actualMinutes: 480,
+    }),
+    null,
+  );
+  // Valid real-world truck drives (~1.25x car estimate)
+  const samples = [
+    { destinationLabel: 'Hadley', distanceMiles: 28, estimatedMinutes: 51, actualMinutes: 63 },
+    { destinationLabel: 'Troy NH', distanceMiles: 22.6, estimatedMinutes: 49, actualMinutes: 56 },
+    { destinationLabel: 'Northfield', distanceMiles: 25.3, estimatedMinutes: 52, actualMinutes: 70 },
+    { destinationLabel: 'Athol', distanceMiles: 15, estimatedMinutes: 28, actualMinutes: 35 },
+    { destinationLabel: 'Keene', distanceMiles: 30, estimatedMinutes: 40, actualMinutes: 50 },
+  ];
+  const recorded = samples.map((s) => store.recordEtaSample(s)!);
+  const factor = computeLearnedPaceFactor(recorded);
+  assert.ok(factor > 1.15 && factor <= 1.45, `Expected realistic truck factor >1.15, got ${factor}`);
+
+  const baseProg = getLiveRouteProgress(
+    { latitude: 42.0, longitude: -72.0 },
+    {
+      polyline: [
+        { latitude: 42.0, longitude: -72.0 },
+        { latitude: 42.0, longitude: -71.0 },
+      ],
+      distanceMiles: 60,
+      durationMinutes: 60,
+      avoidedSegmentIds: [],
+      isMocked: true,
+    },
+    0,
+    1_800_000_000_000,
+    0,
+    null,
+    1.0,
+  );
+  const tunedProg = getLiveRouteProgress(
+    { latitude: 42.0, longitude: -72.0 },
+    {
+      polyline: [
+        { latitude: 42.0, longitude: -72.0 },
+        { latitude: 42.0, longitude: -71.0 },
+      ],
+      distanceMiles: 60,
+      durationMinutes: 60,
+      avoidedSegmentIds: [],
+      isMocked: true,
+    },
+    0,
+    1_800_000_000_000,
+    0,
+    null,
+    factor,
+  );
+  assert.ok(baseProg && tunedProg);
+  assert.ok(tunedProg.remainingDurationMinutes > baseProg.remainingDurationMinutes);
 });
