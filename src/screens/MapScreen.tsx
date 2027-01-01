@@ -37,6 +37,7 @@ import {
   persistCommunityBridge,
   persistDiagnosticEvent,
   persistHazard,
+  persistRouteDeviation,
   persistSafetySegment,
   subscribeCommunityBridges,
   subscribeHazards,
@@ -79,6 +80,7 @@ import { getReviewSummary, useReviewStore } from '../store/useReviewStore';
 import { useSafetyStore } from '../store/useSafetyStore';
 import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
 import { logDiagnostic, setDiagnosticRemoteSink } from '../store/useDiagnosticsStore';
+import { useRouteLearningStore } from '../store/useRouteLearningStore';
 import {
   hasFeatureAccess,
   PaidFeatureKey,
@@ -683,14 +685,30 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     const requestId = ++inFlightRequestIdRef.current;
     inFlightRouteSigRef.current = requestSig;
     if (driftedOffRoute) {
+      const distToDestMiles = haversineMiles(currentLocation, destination.coordinate);
+      // Skip noisy reroute spam when already maneuvering inside the destination lot
+      if (distToDestMiles <= 0.25) {
+        return;
+      }
       lastRerouteAtRef.current = now;
       setIsRerouting(true);
       speakAlert('Off route, rerouting', voiceAlertsEnabledRef.current);
+      const devKind = distToDestMiles <= 0.45 ? 'ARRIVAL_LOT' : 'CORRIDOR_DETOUR';
+      const devRec = useRouteLearningStore.getState().recordDeviation({
+        lat: currentLocation.latitude,
+        lng: currentLocation.longitude,
+        destinationLabel: destination.label,
+        kind: devKind,
+        distanceToDestMiles: distToDestMiles,
+        truckName: effectiveProfile?.name,
+        rigHeightInches: effectiveProfile?.heightInches,
+      });
+      void persistRouteDeviation(devRec);
       logDiagnostic({
         severity: 'INFO',
         category: 'TRIP',
         event: 'TRIP_REROUTE',
-        message: `Driver went off route toward ${destination.label}; recalculating.`,
+        message: `Driver went off route toward ${destination.label}; recalculating (${devKind}, ${distToDestMiles.toFixed(1)} mi left, hit #${devRec.hitCount}).`,
         truckName: effectiveProfile?.name,
         rigHeightInches: effectiveProfile?.heightInches,
         lat: currentLocation.latitude,
@@ -710,6 +728,32 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     })
       .then((res) => {
         if (requestId !== inFlightRequestIdRef.current || !destinationRef.current || !res) {
+          return;
+        }
+        // In cell dead zones, never overwrite a real active route with a fake MOCK fallback
+        if (res.isMocked && routePolylineRef.current.length > 2) {
+          const distToDestMiles = haversineMiles(currentLocation, destination.coordinate);
+          const deadZoneRec = useRouteLearningStore.getState().recordDeviation({
+            lat: currentLocation.latitude,
+            lng: currentLocation.longitude,
+            destinationLabel: destination.label,
+            kind: 'OFFLINE_DEAD_ZONE',
+            distanceToDestMiles: distToDestMiles,
+            truckName: effectiveProfile?.name,
+            rigHeightInches: effectiveProfile?.heightInches,
+            note: 'Kept last real route polyline while offline.',
+          });
+          void persistRouteDeviation(deadZoneRec);
+          logDiagnostic({
+            severity: 'WARN',
+            category: 'API',
+            event: 'OFFLINE_REROUTE_KEPT_LAST_ROUTE',
+            message: `No cell signal while rerouting to ${destination.label} — kept existing real route instead of MOCK fallback.`,
+            truckName: effectiveProfile?.name,
+            rigHeightInches: effectiveProfile?.heightInches,
+            lat: currentLocation.latitude,
+            lng: currentLocation.longitude,
+          });
           return;
         }
         const isFirstRouteForDest = routePolylineRef.current.length === 0;

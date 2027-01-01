@@ -68,6 +68,7 @@ import {
 } from '../store/useAppStore';
 import { useDiagnosticsStore } from '../store/useDiagnosticsStore';
 import { useCommunityBridgeStore } from '../store/useCommunityBridgeStore';
+import { useRouteLearningStore } from '../store/useRouteLearningStore';
 import {
   INITIAL_TEMP_ADMIN,
   SEED_ADMIN_CREDENTIALS,
@@ -1828,4 +1829,28 @@ test('low-bridge detour generator and diagnostics store record & export safety e
   const confirmed = useCommunityBridgeStore.getState().confirmBridge(marked.id);
   assert.equal(confirmed?.confirmedCount, 2);
   assert.ok(useCommunityBridgeStore.getState().getAllBridgeSigns().some((s) => s.id === marked.id));
+
+  // Route-deviation learning store clusters repeated deviations and exports JSON
+  useRouteLearningStore.getState().clearDeviations();
+  const d1 = useRouteLearningStore.getState().recordDeviation({
+    lat: 42.4828,
+    lng: -72.6137,
+    destinationLabel: 'Sample Dest',
+    kind: 'CORRIDOR_DETOUR',
+    distanceToDestMiles: 10.5,
+    truckName: 'Hino Box',
+    rigHeightInches: 157,
+  });
+  const d2 = useRouteLearningStore.getState().recordDeviation({
+    lat: 42.4829,
+    lng: -72.6136,
+    destinationLabel: 'Sample Dest',
+    kind: 'CORRIDOR_DETOUR',
+    distanceToDestMiles: 10.4,
+    truckName: 'Hino Box',
+    rigHeightInches: 157,
+  });
+  assert.equal(d1.id, d2.id);
+  assert.equal(d2.hitCount, 2);
+  assert.ok(useRouteLearningStore.getState().exportDeviationsJson().includes('CORRIDOR_DETOUR'));
 });
