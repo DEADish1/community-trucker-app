@@ -407,14 +407,17 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     voiceAlertsEnabled,
   ]);
 
-  // Fetch nearby real road signs (wider 0.6 mi hysteresis) & rely on MapLibre vector tiles for house numbers
+  // Fetch nearby real road signs (staggered 450ms at cold launch so map tiles & splash stay smooth)
   useEffect(() => {
     let cancelled = false;
-    fetchNearbyRoadSigns(currentLocation).then((signs) => {
-      if (!cancelled) setRoadSigns(signs);
-    });
+    const timer = setTimeout(() => {
+      fetchNearbyRoadSigns(currentLocation).then((signs) => {
+        if (!cancelled) setRoadSigns(signs);
+      });
+    }, 450);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [Math.round(currentLocation.latitude * 120), Math.round(currentLocation.longitude * 120)]);
 
@@ -435,24 +438,27 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     };
   }, [Math.round(currentLocation.latitude * 400), Math.round(currentLocation.longitude * 400)]);
 
-  // Fetch real nearby Fuel, Rest Areas, Weigh Stations, and Food around live GPS
+  // Fetch real nearby Fuel, Rest Areas, Weigh Stations, and Food around live GPS (staggered 900ms at launch)
   useEffect(() => {
     let cancelled = false;
-    fetchLivePoisNear(currentLocation).then((bundle) => {
-      if (cancelled) return;
-      mergeLivePois(bundle.fuelStations, bundle.restaurants, bundle.services);
-      if (bundle.weighStations.length > 0) {
-        const existingIds = new Set(useHazardStore.getState().hazards.map((h) => h.id));
-        const newScales = bundle.weighStations.filter((w) => !existingIds.has(w.id));
-        if (newScales.length > 0) {
-          useHazardStore
-            .getState()
-            .setHazards([...useHazardStore.getState().hazards, ...newScales]);
+    const timer = setTimeout(() => {
+      fetchLivePoisNear(currentLocation).then((bundle) => {
+        if (cancelled) return;
+        mergeLivePois(bundle.fuelStations, bundle.restaurants, bundle.services);
+        if (bundle.weighStations.length > 0) {
+          const existingIds = new Set(useHazardStore.getState().hazards.map((h) => h.id));
+          const newScales = bundle.weighStations.filter((w) => !existingIds.has(w.id));
+          if (newScales.length > 0) {
+            useHazardStore
+              .getState()
+              .setHazards([...useHazardStore.getState().hazards, ...newScales]);
+          }
         }
-      }
-    });
+      });
+    }, 900);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [
     Math.round(currentLocation.latitude * 50),
@@ -460,25 +466,20 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
     mergeLivePois,
   ]);
 
-  // Prune expired hazards, tick HOS when driving, sync auto solar theme, and flush queued cloud syncs every 60s
+  // Prune expired hazards, tick HOS when driving, sync auto solar theme, and flush queued cloud syncs every 60s.
+  // Reads prevGpsCoordRef so GPS updates do NOT tear down and recreate this interval every second.
   useEffect(() => {
-    syncAutoTheme(currentLocation);
+    syncAutoTheme(prevGpsCoordRef.current);
     const timer = setInterval(() => {
       pruneExpired();
       tickHosMinute(speedRef.current);
-      syncAutoTheme(currentLocation);
+      syncAutoTheme(prevGpsCoordRef.current);
       void flushPendingSync().then(() => {
         setPendingSyncCount(getPendingSyncCount());
       });
     }, 60_000);
     return () => clearInterval(timer);
-  }, [
-    pruneExpired,
-    tickHosMinute,
-    syncAutoTheme,
-    currentLocation.latitude,
-    currentLocation.longitude,
-  ]);
+  }, [pruneExpired, tickHosMinute, syncAutoTheme]);
 
   // Subscribe to Firestore real-time updates (hazards, road conditions, reviews, shared bridges)
   useEffect(() => {
@@ -549,11 +550,16 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
           }
         }
 
+        let lastPersistedGpsAt = 0;
+        let lastPersistedCoord = lastKnown
+          ? { latitude: lastKnown.coords.latitude, longitude: lastKnown.coords.longitude }
+          : null;
+
         sub = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.BestForNavigation,
-            timeInterval: 700,
-            distanceInterval: 1,
+            timeInterval: 1000,
+            distanceInterval: 3,
           },
           (loc) => {
             if (!active) return;
@@ -604,15 +610,25 @@ export default function MapScreen({ onOpenTruckProfiles, onOpenFinder }: MapScre
             lastGoodSpeedMphRef.current = parsedMph;
 
             setCurrentLocation(coords);
-            setLastGpsLocation(coords);
-            setCurrentSpeedMph(parsedMph);
+            // Throttle persisted AsyncStorage writes to >= 0.02 mi (~100 ft) or every 30s
+            const movedFromSaved = lastPersistedCoord
+              ? haversineMiles(lastPersistedCoord, coords)
+              : Infinity;
+            if (movedFromSaved >= 0.02 || fixNow - lastPersistedGpsAt >= 30_000) {
+              lastPersistedGpsAt = fixNow;
+              lastPersistedCoord = coords;
+              setLastGpsLocation(coords);
+            }
+            setCurrentSpeedMph((prev) => (prev === parsedMph ? prev : parsedMph));
 
             if (typeof loc.coords.heading === 'number' && loc.coords.heading >= 0) {
-              setHeading(loc.coords.heading);
+              const roundedHdg = Math.round(loc.coords.heading);
+              setHeading((prev) => (Math.round(prev) === roundedHdg ? prev : roundedHdg));
               lastGoodHeadingRef.current = loc.coords.heading;
             } else if (movedMiles >= 0.0018) {
               const brg = computeBearingDegrees(prevGps, coords);
-              setHeading(brg);
+              const roundedBrg = Math.round(brg);
+              setHeading((prev) => (Math.round(prev) === roundedBrg ? prev : roundedBrg));
               lastGoodHeadingRef.current = brg;
             }
             if (movedMiles >= 0.0008) {

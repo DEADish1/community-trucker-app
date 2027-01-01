@@ -49,7 +49,7 @@ export default function AnimatedSplashScreen() {
   const twinkleAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.parallel([
+    const composite = Animated.parallel([
       // Slow cinematic Ken Burns push-in across the dusk mountain highway
       Animated.timing(bgZoom, {
         toValue: 1,
@@ -152,7 +152,11 @@ export default function AnimatedSplashScreen() {
           }),
         ]),
       ),
-    ]).start();
+    ]);
+    composite.start();
+    return () => {
+      composite.stop();
+    };
   }, [
     bgZoom,
     glowAnim,

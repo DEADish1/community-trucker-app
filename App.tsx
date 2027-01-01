@@ -1,6 +1,6 @@
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import AnimatedSplashScreen from './src/components/AnimatedSplashScreen';
 import SubscriptionPaywallModal from './src/components/SubscriptionPaywallModal';
 import {
@@ -89,9 +89,36 @@ export default function App() {
         setUpdateInfo(info);
       }
     });
+    // Lifecycle breadcrumbs so silent iOS background/CarPlay kills show exact state & timestamp
+    let lastAppState = AppState.currentState;
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === lastAppState) return;
+      lastAppState = nextState;
+      logDiagnostic({
+        severity: 'INFO',
+        category: 'SYSTEM',
+        event:
+          nextState === 'active'
+            ? 'APP_ACTIVE'
+            : nextState === 'background'
+              ? 'APP_BACKGROUND'
+              : 'APP_INACTIVE',
+        message: `App transitioned to ${nextState}.`,
+      });
+    });
+    const memSub = AppState.addEventListener('memoryWarning', () => {
+      logDiagnostic({
+        severity: 'WARN',
+        category: 'SYSTEM',
+        event: 'APP_MEMORY_WARNING',
+        message: 'iOS reported a low-memory warning.',
+      });
+    });
     return () => {
       active = false;
       clearTimeout(timer);
+      appStateSub.remove();
+      memSub.remove();
     };
   }, []);
 

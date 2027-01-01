@@ -9,6 +9,31 @@ import {
 import { mapStyles, OVERVIEW_ZOOM } from '../theme/mapStyle';
 import { computeFollowCameraTarget } from '../services/routingService';
 import type { LeafletMapHandle, LeafletMapProps } from './LeafletMap';
+import {
+  BUILDING_EXTRUSION_PAINT_DAY,
+  BUILDING_EXTRUSION_PAINT_NIGHT,
+  DEST_BADGE_STYLE,
+  DEST_BADGE_TEXT_STYLE,
+  HOUSENUMBER_LAYOUT,
+  HOUSENUMBER_PAINT_DAY,
+  HOUSENUMBER_PAINT_NIGHT,
+  MAP_LIGHT_CONFIG,
+  RADIUS_FILL_PAINT,
+  RADIUS_LINE_PAINT,
+  ROUND_LINE_LAYOUT,
+  ROUTE_CASING_PAINT,
+  ROUTE_CORE_PAINT,
+  ROUTE_GLOW_PAINT,
+  SAFETY_LINE_PAINT,
+} from './map/mapLayerStyles';
+
+// Load native MapLibre module and pointer icon once at module scope instead of every render
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const ml = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
+const { Map, Camera, GeoJSONSource, Layer, Marker, LayerAnnotation, Images } = ml;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pointerIcon = require('../assets/truck-pointer.png');
+const TRUCK_IMAGES = { 'truck-pointer': pointerIcon };
 
 function buildCirclePolygon(
   lng: number,
@@ -38,12 +63,6 @@ function buildCirclePolygon(
 
 const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
   (props, ref) => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const ml = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
-    const { Map, Camera, GeoJSONSource, Layer, Marker, LayerAnnotation, Images } = ml;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const pointerIcon = require('../assets/truck-pointer.png');
-
     const mapRef = useRef<import('@maplibre/maplibre-react-native').MapRef>(null);
     const cameraRef = useRef<import('@maplibre/maplibre-react-native').CameraRef>(null);
     const zoomRef = useRef<number>(OVERVIEW_ZOOM);
@@ -86,10 +105,11 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
       }).catch(()=>{if(!cancelled) props.onRoadName?.(null);});
       return ()=>{cancelled=true;};
     }, [tilesReady,props.currentRoadLabel,props.onRoadName,props.currentLocation.latitude,props.currentLocation.longitude]);
-    const syncZoomState = (rawZoom: number) => {
+    const syncZoomState = (rawZoom: number, step = 0.25) => {
       zoomRef.current = rawZoom;
-      const quantized = Math.round(rawZoom * 4) / 4;
-      setMapZoom((prev) => (Math.abs(prev - quantized) >= 0.25 ? quantized : prev));
+      const inv = 1 / step;
+      const quantized = Math.round(rawZoom * inv) / inv;
+      setMapZoom((prev) => (Math.abs(prev - quantized) >= step ? quantized : prev));
     };
 
     const selectMarker = (fn: () => void) => {
@@ -514,12 +534,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
           ref={mapRef}
           style={styles.map}
           mapStyle={mapStyles[props.themeMode]}
-          light={{
-            anchor: 'viewport',
-            color: '#CBC3B3',
-            intensity: 0.35,
-            position: [1.5, 210, 45],
-          }}
+          light={MAP_LIGHT_CONFIG}
           attribution={false}
           logo={false}
           compass={false}
@@ -553,7 +568,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               userGestureActiveRef.current = true;
               userGestureStartedAtRef.current = Date.now();
             }
-            syncZoomState(ev.nativeEvent.zoom);
+            // Coarser 0.5 zoom step while dragging/pinching reduces UIKit/CoreAutoLayout churn
+            syncZoomState(ev.nativeEvent.zoom, 0.5);
           }}
           onRegionDidChange={(ev) => {
             userGestureActiveRef.current = false;
@@ -597,7 +613,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             }}
           />
 
-          <Images images={{ 'truck-pointer': pointerIcon }} />
+          <Images images={TRUCK_IMAGES} />
 
           <Layer
             id="native-3d-buildings"
@@ -605,56 +621,11 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             source="openmaptiles"
             source-layer="building"
             minzoom={14.85}
-            paint={{
-              'fill-extrusion-vertical-gradient': true,
-              'fill-extrusion-color':
-                props.themeMode === 'day'
-                  ? [
-                      'interpolate',
-                      ['linear'],
-                      ['coalesce', ['get', 'render_height'], ['get', 'height'], 10],
-                      6,
-                      '#CBC3B3',
-                      20,
-                      '#E3D6BA',
-                      50,
-                      '#E3D6BA',
-                    ]
-                  : [
-                      'interpolate',
-                      ['linear'],
-                      ['coalesce', ['get', 'render_height'], ['get', 'height'], 10],
-                      6,
-                      '#2C2C26',
-                      18,
-                      '#2C2C26',
-                      45,
-                      '#2C2C26',
-                    ],
-              'fill-extrusion-height': [
-                'coalesce',
-                ['get', 'render_height'],
-                ['get', 'height'],
-                8.4,
-              ],
-              'fill-extrusion-base': [
-                'coalesce',
-                ['get', 'render_min_height'],
-                ['get', 'min_height'],
-                0,
-              ],
-              'fill-extrusion-opacity': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                14.85,
-                0.28,
-                15.8,
-                0.44,
-                17,
-                0.56,
-              ],
-            }}
+            paint={
+              props.themeMode === 'day'
+                ? BUILDING_EXTRUSION_PAINT_DAY
+                : BUILDING_EXTRUSION_PAINT_NIGHT
+            }
           />
 
           <Layer
@@ -663,22 +634,12 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             source="openmaptiles"
             source-layer="housenumber"
             minzoom={15.35}
-            layout={{
-              'text-font': ['Noto Sans Regular'],
-              'text-field': ['get', 'housenumber'],
-              'text-size': ['interpolate', ['linear'], ['zoom'], 15.35, 9.5, 16.5, 11.5, 18, 13.5],
-              'text-padding': 2,
-              'text-allow-overlap': false,
-              'text-pitch-alignment': 'viewport',
-              'text-rotation-alignment': 'viewport',
-              'text-offset': [0, -0.65],
-            }}
-            paint={{
-              'text-color': props.themeMode === 'day' ? '#2C2C26' : '#CBC3B3',
-              'text-halo-color': props.themeMode === 'day' ? '#F8F1E3' : '#1A1A16',
-              'text-halo-width': 1.6,
-              'text-opacity': ['interpolate', ['linear'], ['zoom'], 15.35, 0.6, 16.2, 0.82],
-            }}
+            layout={HOUSENUMBER_LAYOUT as never}
+            paint={
+              props.themeMode === 'day'
+                ? HOUSENUMBER_PAINT_DAY
+                : HOUSENUMBER_PAINT_NIGHT
+            }
           />
 
           {mapZoom >= 13.2 && (
@@ -686,17 +647,12 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
               <Layer
                 id="native-radius-fill"
                 type="fill"
-                paint={{ 'fill-color': '#FE6C16', 'fill-opacity': 0.015 }}
+                paint={RADIUS_FILL_PAINT}
               />
               <Layer
                 id="native-radius-line"
                 type="line"
-                paint={{
-                  'line-color': '#FE6C16',
-                  'line-width': 1.2,
-                  'line-dasharray': [4, 6],
-                  'line-opacity': 0.14,
-                }}
+                paint={RADIUS_LINE_PAINT}
               />
             </GeoJSONSource>
           )}
@@ -714,12 +670,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             <Layer
               id="native-safety-lines"
               type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': ['get', 'color'],
-                'line-width': 4,
-                'line-opacity': 0.88,
-              }}
+              layout={ROUND_LINE_LAYOUT}
+              paint={SAFETY_LINE_PAINT}
             />
           </GeoJSONSource>
 
@@ -727,33 +679,20 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
             <Layer
               id="native-route-glow"
               type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': '#E3D6BA',
-                'line-width': 20,
-                'line-opacity': 0.25,
-                'line-blur': 6,
-              }}
+              layout={ROUND_LINE_LAYOUT}
+              paint={ROUTE_GLOW_PAINT}
             />
             <Layer
               id="native-route-casing"
               type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': '#1A1A16',
-                'line-width': 15,
-                'line-opacity': 0.96,
-              }}
+              layout={ROUND_LINE_LAYOUT}
+              paint={ROUTE_CASING_PAINT}
             />
             <Layer
               id="native-route-core"
               type="line"
-              layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{
-                'line-color': '#FE6C16',
-                'line-width': 9,
-                'line-opacity': 1,
-              }}
+              layout={ROUND_LINE_LAYOUT}
+              paint={ROUTE_CORE_PAINT}
             />
           </GeoJSONSource>
 
@@ -804,17 +743,8 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
                 props.routePolyline[props.routePolyline.length - 1].latitude,
               ]}
             >
-              <View
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  borderRadius: 14,
-                  backgroundColor: '#A73D09',
-                  borderWidth: 2,
-                  borderColor: '#F8F1E3',
-                }}
-              >
-                <Text style={{ color: '#F8F1E3', fontSize: 12, fontWeight: '900' }}>
+              <View style={DEST_BADGE_STYLE}>
+                <Text style={DEST_BADGE_TEXT_STYLE}>
                   Destination
                 </Text>
               </View>
@@ -1010,7 +940,7 @@ const NativeMapLibreView = React.forwardRef<LeafletMapHandle, LeafletMapProps>(
   },
 );
 
-export default NativeMapLibreView;
+export default React.memo(NativeMapLibreView);
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
